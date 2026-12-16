@@ -1,0 +1,102 @@
+# Identity-service (OpenIddict). Bereikbaar via Traefik op de auth-host (OAuth/OIDC)
+# en via de gateway op /identity/api/... (API).
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity
+spec:
+  selector:
+    app: identity
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: identity
+  template:
+    metadata:
+      labels:
+        app: identity
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: identity
+          image: kampconnect/identity
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          envFrom:
+            # ASPNETCORE_ENVIRONMENT, Identity__Issuer, Cors__AllowedOrigins__0
+            - configMapRef:
+                name: identity-config
+          env:
+            # Traefik (TLS) → http naar de pod. Zo ziet de app toch het oorspronkelijke
+            # schema (https) en IP van de client (rate limiting).
+            - name: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+              value: "true"
+            - name: SQLSERVER_SA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kampconnect-secrets
+                  key: SQLSERVER_SA_PASSWORD
+            - name: ConnectionStrings__IdentityDb
+              value: "Server=sqlserver,1433;Database=kampconnect_identity;User Id=sa;Password=$(SQLSERVER_SA_PASSWORD);Encrypt=True;TrustServerCertificate=True"
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kampconnect-secrets
+                  key: RABBITMQ_PASSWORD
+            - name: ConnectionStrings__messaging
+              value: "amqp://kampconnect:$(RABBITMQ_PASSWORD)@rabbitmq:5672"
+            # OpenIddict-certificaten (buiten Development verplicht)
+            - name: Identity__Certificates__SigningPath
+              value: /certs/signing.pfx
+            - name: Identity__Certificates__SigningPassword
+              valueFrom:
+                secretKeyRef:
+                  name: kampconnect-secrets
+                  key: IDENTITY_SIGNING_CERT_PASSWORD
+            - name: Identity__Certificates__EncryptionPath
+              value: /certs/encryption.pfx
+            - name: Identity__Certificates__EncryptionPassword
+              valueFrom:
+                secretKeyRef:
+                  name: kampconnect-secrets
+                  key: IDENTITY_ENCRYPTION_CERT_PASSWORD
+          volumeMounts:
+            - name: certs
+              mountPath: /certs
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /healthz/ready
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz/live
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 192Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: certs
+          secret:
+            secretName: identity-certs

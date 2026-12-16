@@ -1,0 +1,13 @@
+# Lokale buildresultaten bevatten macOS-paden en breken de build in Linux.
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+**/logs/
+**/postman/
+
+# Niet nodig om services te bouwen
+900-Tests/
+scripts/
+Dockerfile
+.dockerignore

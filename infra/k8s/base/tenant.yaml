@@ -1,0 +1,76 @@
+# Tenant-service. Enkel bereikbaar via de gateway (/tenant/...).
+apiVersion: v1
+kind: Service
+metadata:
+  name: tenant
+spec:
+  selector:
+    app: tenant
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tenant
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tenant
+  template:
+    metadata:
+      labels:
+        app: tenant
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: tenant
+          image: kampconnect/tenant
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          envFrom:
+            # ASPNETCORE_ENVIRONMENT, Authentication__Authority
+            - configMapRef:
+                name: tenant-config
+          env:
+            - name: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+              value: "true"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kampconnect-secrets
+                  key: POSTGRES_PASSWORD
+            - name: ConnectionStrings__kampconnect_tenant
+              value: "Host=postgres;Port=5432;Database=kampconnect_tenant;Username=postgres;Password=$(POSTGRES_PASSWORD)"
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kampconnect-secrets
+                  key: RABBITMQ_PASSWORD
+            - name: ConnectionStrings__messaging
+              value: "amqp://kampconnect:$(RABBITMQ_PASSWORD)@rabbitmq:5672"
+          readinessProbe:
+            httpGet:
+              path: /healthz/ready
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz/live
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 384Mi

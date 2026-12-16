@@ -1,0 +1,19 @@
+# WORKAROUND voor deze k3s-cluster (Ubuntu 26.04, kernel 7.0, containerd 2.3.7):
+# het standaard AppArmor-profiel van containerd ("cri-containerd.apparmor.d//&unconfined")
+# blokkeert er ALLE signals binnen een container (zelfs `kill` op je eigen proces:
+# "Permission denied"). Gevolg: gosu hangt op 100% CPU, Postgres kan geen checkpoint doen
+# of stoppen, RabbitMQ crasht, nginx/.NET kunnen niet netjes afsluiten.
+#
+# Daarom draaien onze pods hier zonder AppArmor-profiel. Dat is minder isolatie: enkel
+# aanvaardbaar voor deze interne staging. De echte oplossing zit op de nodes (zie
+# infra/k8s/README.md); daarna mag deze patch weg.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: apparmor-unconfined
+spec:
+  template:
+    spec:
+      securityContext:
+        appArmorProfile:
+          type: Unconfined

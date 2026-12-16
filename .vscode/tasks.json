@@ -1,0 +1,113 @@
+{
+  "version": "2.0.0",
+  "inputs": [
+    {
+      "id": "service",
+      "type": "pickString",
+      "description": "Welke service?",
+      "options": ["Identity", "Tenant", "User", "Camp"]
+    },
+    {
+      "id": "migrationName",
+      "type": "promptString",
+      "description": "Naam van de migratie (bv. AddCampDates)"
+    }
+  ],
+  "tasks": [
+    {
+      "label": "backend: build",
+      "type": "shell",
+      "command": "dotnet build KampConnect.slnx",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "backend: restore",
+      "type": "shell",
+      "command": "dotnet restore KampConnect.slnx",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "problemMatcher": []
+    },
+    {
+      "label": "backend: clean",
+      "type": "shell",
+      "command": "dotnet clean KampConnect.slnx",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "problemMatcher": []
+    },
+    {
+      "label": "backend: test",
+      "type": "shell",
+      "command": "dotnet test KampConnect.slnx",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "backend: run AppHost (Aspire)",
+      "type": "shell",
+      "command": "dotnet run --project \"800 - Hosting/KampConnect.Hosting.AppHost\"",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "backend: watch service (kies)",
+      "type": "shell",
+      "command": "dotnet watch run --project $(find . -path '*KampConnect.${input:service}.Service/KampConnect.${input:service}.Service.csproj' -not -path '*/obj/*' | head -1)",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "backend: ef migrations add (kies service)",
+      "type": "shell",
+      "command": "SVC=$(dirname $(find . -path '*KampConnect.${input:service}.Service/KampConnect.${input:service}.Service.csproj' -not -path '*/obj/*' | head -1)); DATA=$(dirname $(find . -name 'KampConnect.${input:service}.Data.Context.csproj' -not -path '*/obj/*' | head -1)); dotnet ef migrations add ${input:migrationName} --project \"$DATA\" --startup-project \"$SVC\"",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "problemMatcher": []
+    },
+    {
+      "label": "backend: ef database update (kies service)",
+      "type": "shell",
+      "command": "SVC=$(dirname $(find . -path '*KampConnect.${input:service}.Service/KampConnect.${input:service}.Service.csproj' -not -path '*/obj/*' | head -1)); DATA=$(dirname $(find . -name 'KampConnect.${input:service}.Data.Context.csproj' -not -path '*/obj/*' | head -1)); dotnet ef database update --project \"$DATA\" --startup-project \"$SVC\"",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "problemMatcher": []
+    },
+    {
+      "label": "dashboard: install",
+      "type": "shell",
+      "command": "npm install",
+      "options": { "cwd": "${workspaceFolder}/apps/dashboard" },
+      "problemMatcher": []
+    },
+    {
+      "label": "dashboard: dev",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": { "cwd": "${workspaceFolder}/apps/dashboard" },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "dashboard: build",
+      "type": "shell",
+      "command": "npm run build",
+      "options": { "cwd": "${workspaceFolder}/apps/dashboard" },
+      "problemMatcher": "$tsc"
+    },
+    {
+      "label": "dashboard: lint",
+      "type": "shell",
+      "command": "npm run lint",
+      "options": { "cwd": "${workspaceFolder}/apps/dashboard" },
+      "problemMatcher": []
+    },
+    {
+      "label": "dev: backend + dashboard",
+      "dependsOn": ["backend: run AppHost (Aspire)", "dashboard: dev"],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    }
+  ]
+}

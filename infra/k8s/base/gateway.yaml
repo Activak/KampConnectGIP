@@ -1,0 +1,65 @@
+# YARP-gateway: de enige publieke ingang voor de API's (api-host).
+# De routes en clusteradressen (http://identity:8080, http://tenant:8080) staan in
+# backend/100-Gateway/KampConnect.Gateway/appsettings.json.
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+spec:
+  selector:
+    app: gateway
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: gateway
+          image: kampconnect/gateway
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          envFrom:
+            # ASPNETCORE_ENVIRONMENT, Cors__AllowedOrigins__0
+            - configMapRef:
+                name: gateway-config
+          env:
+            # Neemt X-Forwarded-Proto/For van Traefik over; YARP geeft ze door aan de services.
+            - name: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+              value: "true"
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              memory: 256Mi

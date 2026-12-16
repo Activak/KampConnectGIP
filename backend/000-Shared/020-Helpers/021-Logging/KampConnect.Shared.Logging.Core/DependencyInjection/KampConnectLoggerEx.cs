@@ -26,6 +26,12 @@ public static class KampConnectLoggerEx
         {
             builder.ClearProviders();
             builder.AddProvider(logProvider);
+
+            // Ook naar stdout (UseConsoleLogging), zodat o.a. `kubectl logs` iets toont.
+            if (loggingData.UseConsoleLogging)
+            {
+                builder.AddConsole();
+            }
             builder.ApplyMinimumLogLevel(minimumLevel);
         });
     }

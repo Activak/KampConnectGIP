@@ -14,6 +14,7 @@
 // =====================================================================================
 
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using KampConnect.Identity.Business.Contracts.ClassTypes;
 using KampConnect.Identity.Business.Contracts.Interfaces;
 using KampConnect.Identity.Data.Context.Implentation;
@@ -199,6 +200,9 @@ builder.Services.AddAuthorization();
 builder.Services.AddKampConnectAuthorization();
 builder.Services.AddKampConnectCors(builder.Configuration);
 
+// Health checks voor de probes in Kubernetes (MassTransit voegt zelf een bus-check toe).
+builder.Services.AddHealthChecks();
+
 // =====================================================================================
 //  Pipeline — de volgorde is belangrijk!
 // =====================================================================================
@@ -211,13 +215,20 @@ if (!isDevelopment)
 }
 
 app.UseCors(CorsExtension.CorsPolicy);
-app.UseHttpsRedirection();
+// Geen UseHttpsRedirection: TLS stopt aan de rand (Traefik). Achter de proxy komt het request
+// via http binnen; met forwarded headers (ASPNETCORE_FORWARDEDHEADERS_ENABLED) ziet de app
+// toch "https". Een redirect hier zou de browser langs de gateway naar de service sturen.
 app.UseStaticFiles();      // wwwroot (logo van de loginpagina)
 app.UseRouting();
 app.UseRateLimiter();      // na UseRouting: kent dan de policy van het endpoint
 app.UseAuthentication();   // wie ben je? (cookie of token)
 app.UseAuthorization();    // mag je dit?
 
+// Liveness: draait het proces? Zonder checks, anders herstart Kubernetes de pod
+// bij elke storing van RabbitMQ of de database.
+app.MapHealthChecks("/healthz/live", new HealthCheckOptions { Predicate = _ => false });
+// Readiness: alle checks (o.a. de MassTransit-bus). Niet klaar = geen verkeer.
+app.MapHealthChecks("/healthz/ready");
 app.MapControllers();
 app.MapRazorPages();
 

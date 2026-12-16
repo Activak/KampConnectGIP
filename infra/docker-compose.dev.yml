@@ -1,0 +1,59 @@
+# Lokale databases voor ontwikkeling. Wachtwoorden komen uit infra/.env (staat in .gitignore).
+# Starten: docker compose -f infra/docker-compose.dev.yml --env-file infra/.env up -d
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64 # geen native arm64-image; draait via emulatie op Apple Silicon
+    container_name: kampconnect-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SQLSERVER_SA_PASSWORD}
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17
+    container_name: kampconnect-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5433:5432" # 5433 omdat poort 5432 lokaal al door een andere Postgres gebruikt wordt
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: kampconnect-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: kampconnect
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "5672:5672"
+      - "15672:15672" # management UI
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    restart: unless-stopped
+
+  # Web-UI voor SQL Server en PostgreSQL (RabbitMQ heeft zijn eigen UI op :15672)
+  cloudbeaver:
+    image: dbeaver/cloudbeaver:latest
+    container_name: kampconnect-cloudbeaver
+    ports:
+      - "8978:8978"
+    volumes:
+      - cloudbeaver-data:/opt/cloudbeaver/workspace
+    depends_on:
+      - sqlserver
+      - postgres
+    restart: unless-stopped
+
+volumes:
+  cloudbeaver-data:
+  rabbitmq-data:
+  sqlserver-data:
+  postgres-data:

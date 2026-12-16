@@ -1,0 +1,69 @@
+# Staging op de lokale k3s-cluster, publiek via de Cloudflare Tunnel:
+#     https://auth.staging.kampconnect.be  → identity   (OAuth/OIDC, loginpagina)
+#     https://api.staging.kampconnect.be   → gateway    (/identity/api/..., /tenant/...)
+#     https://app.staging.kampconnect.be   → dashboard
+#
+#   Eerst: infra/k8s/scripts/init-staging.sh (maakt secrets/ met wachtwoorden en de OpenIddict-certificaten)
+#   Dan:   infra/k8s/scripts/deploy.sh
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: kampconnect-staging
+
+resources:
+  - namespace.yaml
+  - ../../base
+  - ingress.yaml
+
+patches:
+  # Workaround: AppArmor blokkeert signals op deze nodes (zie het bestand zelf).
+  - path: apparmor-unconfined.yaml
+    target:
+      kind: Deployment
+  - path: apparmor-unconfined.yaml
+    target:
+      kind: StatefulSet
+  - path: apparmor-unconfined.yaml
+    target:
+      kind: Job
+
+images:
+  - name: kampconnect/identity
+    newName: ghcr.io/xvn09/kampconnect-identity
+    newTag: staging
+  - name: kampconnect/identity-setup
+    newName: ghcr.io/xvn09/kampconnect-identity-setup
+    newTag: staging
+  - name: kampconnect/tenant
+    newName: ghcr.io/xvn09/kampconnect-tenant
+    newTag: staging
+  - name: kampconnect/tenant-migrations
+    newName: ghcr.io/xvn09/kampconnect-tenant-migrations
+    newTag: staging
+  - name: kampconnect/gateway
+    newName: ghcr.io/xvn09/kampconnect-gateway
+    newTag: staging
+  - name: kampconnect/dashboard
+    newName: ghcr.io/xvn09/kampconnect-dashboard
+    newTag: staging
+
+configMapGenerator:
+  - name: identity-config
+    envs: [config/identity.env]
+  - name: identity-setup-env
+    envs: [config/identity-setup.env]
+  - name: identity-setup-config
+    files: [config/appsettings.Staging.json]
+  - name: tenant-config
+    envs: [config/tenant.env]
+  - name: gateway-config
+    envs: [config/gateway.env]
+
+# Alles onder secrets/ wordt door init-staging.sh gemaakt en staat NIET in git.
+secretGenerator:
+  - name: kampconnect-secrets
+    envs: [secrets/secrets.env]
+  - name: identity-certs
+    files:
+      - secrets/signing.pfx
+      - secrets/encryption.pfx

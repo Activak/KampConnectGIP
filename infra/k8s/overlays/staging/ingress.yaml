@@ -1,0 +1,44 @@
+# Verkeer komt binnen via de Cloudflare Tunnel (namespace cloudflared):
+#   browser ─https─▶ Cloudflare (*.staging.kampconnect.be) ─tunnel─▶ cloudflared ─http─▶ Traefik
+# Cloudflare doet TLS, dus Traefik luistert hier enkel op het http-entrypoint "web".
+# Het oorspronkelijke schema (https) komt mee via X-Forwarded-Proto; Traefik vertrouwt dat
+# dankzij infra/k8s/cluster/traefik-forwarded-headers.yaml.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kampconnect
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: auth.staging.kampconnect.be
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: identity
+                port:
+                  name: http
+    - host: api.staging.kampconnect.be
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway
+                port:
+                  name: http
+    - host: app.staging.kampconnect.be
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dashboard
+                port:
+                  name: http

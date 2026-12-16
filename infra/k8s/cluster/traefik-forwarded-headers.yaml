@@ -1,0 +1,24 @@
+# Cluster-instelling voor de Traefik die k3s meelevert (geldt voor de hele cluster,
+# niet enkel voor KampConnect). Eenmalig toepassen:
+#   kubectl apply -f infra/k8s/cluster/traefik-forwarded-headers.yaml
+#
+# Waarom: het verkeer komt binnen via de Cloudflare Tunnel:
+#   browser ─https─▶ Cloudflare (TLS, *.staging.kampconnect.be) ─tunnel─▶ cloudflared-pod ─http─▶ Traefik
+# Cloudflare zet X-Forwarded-Proto: https en X-Forwarded-For: <client-IP>. Traefik vertrouwt
+# standaard niemand en overschrijft ze dan met "http" en het IP van de cloudflared-pod.
+# Identity (OpenIddict) weigert dan alles ("only accepts HTTPS").
+#
+# Hier vertrouwt Traefik die headers enkel van het pod-netwerk (10.42.0.0/16, waar cloudflared
+# draait). Verkeer rechtstreeks op een node-IP (192.168.2.x) blijft onvertrouwd.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    ports:
+      web:
+        forwardedHeaders:
+          trustedIPs:
+            - 10.42.0.0/16

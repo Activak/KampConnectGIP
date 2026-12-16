@@ -1,0 +1,23 @@
+# Basis: alles wat in elke omgeving hetzelfde is.
+# Niet rechtstreeks toepassen: een overlay (bv. overlays/staging) levert de config,
+# secrets, hostnamen, images en de ingress.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: kampconnect
+
+resources:
+  # Data
+  - sqlserver.yaml
+  - postgres.yaml
+  - rabbitmq.yaml
+  # Eenmalige taken (migraties, clients/rollen registreren)
+  - identity-setup-job.yaml
+  - tenant-migrations-job.yaml
+  # Apps
+  - identity.yaml
+  - tenant.yaml
+  - gateway.yaml
+  - dashboard.yaml

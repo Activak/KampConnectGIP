@@ -1,0 +1,53 @@
+# Identity: EF-migraties + OAuth-clients, scopes en rollen registreren
+# (KampConnect.Identity.ClientRegistration). Idempotent: mag bij elke deploy opnieuw draaien.
+# De omgevingsspecifieke clients (redirect-URI's) komen uit de ConfigMap
+# "identity-setup-config" als appsettings.<omgeving>.json.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: identity-setup
+spec:
+  backoffLimit: 10 # SQL Server kan bij de eerste start even nodig hebben
+  template:
+    metadata:
+      labels:
+        app: identity-setup
+    spec:
+      restartPolicy: OnFailure
+      imagePullSecrets:
+        - name: ghcr-pull
+      containers:
+        - name: identity-setup
+          image: kampconnect/identity-setup
+          imagePullPolicy: Always
+          envFrom:
+            - configMapRef:
+                name: identity-setup-env
+          env:
+            - name: SQLSERVER_SA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kampconnect-secrets
+                  key: SQLSERVER_SA_PASSWORD
+            - name: ConnectionStrings__IdentityDb
+              value: "Server=sqlserver,1433;Database=kampconnect_identity;User Id=sa;Password=$(SQLSERVER_SA_PASSWORD);Encrypt=True;TrustServerCertificate=True"
+            - name: Registration__ApplyMigrations
+              value: "true"
+            # /app is niet schrijfbaar voor de niet-root gebruiker
+            - name: Logging__LogPath
+              value: /tmp/logs
+          volumeMounts:
+            - name: config
+              mountPath: /app/appsettings.Staging.json
+              subPath: appsettings.Staging.json
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: config
+          configMap:
+            name: identity-setup-config
