@@ -56,7 +56,8 @@ spec:
                   key: RABBITMQ_PASSWORD
             - name: ConnectionStrings__messaging
               value: "amqp://kampconnect:$(RABBITMQ_PASSWORD)@rabbitmq:5672"
-            - name: GOOGLEMAPS_APIKEY
+            # Dubbele underscore = ":" in .NET-config → GoogleMaps:ApiKey.
+            - name: GoogleMaps__ApiKey
               valueFrom:
                 secretKeyRef:
                   name: kampconnect-secrets
