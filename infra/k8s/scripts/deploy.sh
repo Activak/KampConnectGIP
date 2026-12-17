@@ -31,8 +31,12 @@ $K create secret docker-registry ghcr-pull \
   --docker-password="$GHCR_PULL_TOKEN" \
   --dry-run=client -o yaml | kubectl apply -f -
 
+# Alles van KampConnect draagt dit label (zie base/kustomization.yaml), dus nieuwe
+# services en hun migratie-jobs worden hieronder vanzelf meegenomen.
+SEL="app.kubernetes.io/part-of=kampconnect"
+
 # Jobs zijn onveranderlijk: verwijderen zodat ze met de nieuwe versie opnieuw draaien.
-$K delete job identity-setup tenant-migrations --ignore-not-found
+$K delete job -l "$SEL" --ignore-not-found
 
 echo "▶ apply"
 kubectl apply -k "$OVERLAY"
@@ -43,7 +47,8 @@ for s in sqlserver postgres rabbitmq; do
 done
 
 echo "▶ wachten op setup-jobs"
-for j in identity-setup tenant-migrations; do
+for j in $($K get jobs -l "$SEL" -o name); do
+  j=${j#job.batch/}
   if ! $K wait --for=condition=complete job/$j --timeout=10m; then
     echo "✖ job $j mislukt. Logs:" >&2
     $K logs job/$j --tail=50 >&2 || true
@@ -52,12 +57,9 @@ for j in identity-setup tenant-migrations; do
 done
 
 echo "▶ apps herstarten (nieuwste images)"
-for d in identity tenant gateway dashboard; do
-  $K rollout restart deployment/$d
-done
-for d in identity tenant gateway dashboard; do
-  $K rollout status deployment/$d --timeout=5m
-done
+APPS=$($K get deployments -l "$SEL" -o name)
+for d in $APPS; do $K rollout restart "$d"; done
+for d in $APPS; do $K rollout status "$d" --timeout=5m; done
 
 cat <<EOF
 
