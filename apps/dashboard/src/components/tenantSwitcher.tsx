@@ -2,6 +2,7 @@ import { useAuth } from "react-oidc-context";
 import { useMyTenants } from "../hooks/useMyTenants";
 import { Building2 } from "lucide-react";
 import { useState } from "react";
+import { urlForTenant } from "../auth/tenantHost";
 
 const TenantSwitcher = () => {
     const auth = useAuth();
@@ -15,6 +16,13 @@ const TenantSwitcher = () => {
         try {
             if (isSwitching) return;
             setIsSwitching(true);
+            // Met subdomeinen: gewoon naar het adres van die organisatie (daar logt de app zelf in).
+            const target = tenants.find(t => String(t.tenantId) === tenantId);
+            const url = urlForTenant(target?.tenantSlug);
+            if (url) {
+                window.location.assign(url);
+                return;
+            }
             await auth.signinRedirect({ extraQueryParams: { tenant_id: tenantId } });
         } catch (error) {
             error = error instanceof Error ? error.message : String(error);
