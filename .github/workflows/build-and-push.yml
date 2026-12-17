@@ -3,17 +3,24 @@
 #  infra/k8s/scripts/build-push.sh). Gestart vanuit het lab-dashboard
 #  (lab.kampconnect.be, knop "Update") of manueel via "Run workflow".
 #
+#  Nieuwe service? Niets aan te passen: de workflow volgt de naamgeving.
+#    "camp"            → backend/**/KampConnect.Camp.Service/KampConnect.Camp.Service.csproj
+#    "camp-migrations" → EF-bundle van KampConnect.Camp.Data.Context (+ Service als startup)
+#  Met input "camp" bouwt hij beide (de migraties enkel als er een Migrations-map is).
+#  "all" = alle images uit infra/k8s/overlays/staging/kustomization.yaml.
+#
 #  Tags: :staging (gebruikt door de overlay) en :<korte commit>.
-#  Nodig: repo-secret GHCR_TOKEN (classic token van XVN09 met write:packages),
-#  omdat de images onder het account xvn09 staan en niet onder deze organisatie.
+#  Nodig: repo-secret GHCR_TOKEN (classic token van XVN09 met write:packages).
 # =====================================================================================
 name: build-and-push
+# Het lab-dashboard herkent hieraan welke services in een run gebouwd werden.
+run-name: "build: ${{ inputs.service }}"
 
 on:
   workflow_dispatch:
     inputs:
       service:
-        description: "Wat bouwen: all, identity, identity-setup, tenant, tenant-migrations, gateway of dashboard"
+        description: "Wat bouwen: all, of een of meer namen met komma's (bv. user of tenant,gateway)"
         required: true
         default: all
 
@@ -31,16 +38,31 @@ jobs:
     outputs:
       targets: ${{ steps.t.outputs.targets }}
     steps:
+      - uses: actions/checkout@v4
       - id: t
+        shell: bash
         run: |
-          case "${{ inputs.service }}" in
-            all)       t='["identity","identity-setup","tenant","tenant-migrations","gateway","dashboard"]' ;;
-            identity)  t='["identity","identity-setup"]' ;;
-            tenant)    t='["tenant","tenant-migrations"]' ;;
-            identity-setup|tenant-migrations|gateway|dashboard) t='["${{ inputs.service }}"]' ;;
-            *) echo "Onbekende service: ${{ inputs.service }}"; exit 1 ;;
-          esac
-          echo "targets=$t" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          pascal() { local IFS=-; local out=""; for p in $1; do out+="${p^}"; done; echo "$out"; }
+          has_migrations() { find backend -type d -path "*/KampConnect.$(pascal "$1").Data.Context/Migrations" | grep -q .; }
+          input="${{ inputs.service }}"
+          if [ "$input" = "all" ]; then
+            names=$(grep -oE 'name: kampconnect/[a-z0-9-]+' infra/k8s/overlays/staging/kustomization.yaml | sed 's#name: kampconnect/##')
+          else
+            names=$(echo "$input" | tr ',' '\n' | tr -d ' ')
+          fi
+          targets=()
+          for n in $names; do
+            targets+=("$n")
+            case "$n" in
+              identity) targets+=("identity-setup") ;;
+              gateway|dashboard|identity-setup|*-migrations) ;;
+              *) if has_migrations "$n"; then targets+=("$n-migrations"); fi ;;
+            esac
+          done
+          json=$(printf '%s\n' "${targets[@]}" | awk '!seen[$0]++' | jq -R . | jq -cs .)
+          echo "Te bouwen: $json"
+          echo "targets=$json" >> "$GITHUB_OUTPUT"
 
   build:
     needs: plan
@@ -65,31 +87,17 @@ jobs:
 
       - name: Build-instellingen
         id: cfg
+        shell: bash
         run: |
-          IDENTITY=200-Platform/210-Identity/213-Service/KampConnect.Identity.Service/KampConnect.Identity.Service.csproj
-          SETUP="200-Platform/210-Identity/214-Console Apps/KampConnect.Identity.ClientRegistration/KampConnect.Identity.ClientRegistration.csproj"
-          TENANT=200-Platform/220-Tenant/223-Service/KampConnect.Tenant.Service/KampConnect.Tenant.Service.csproj
-          TENANT_DATA=200-Platform/220-Tenant/221-Data/KampConnect.Tenant.Data.Context/KampConnect.Tenant.Data.Context.csproj
-          GATEWAY=100-Gateway/KampConnect.Gateway/KampConnect.Gateway.csproj
-          D=$DOMAIN
+          set -euo pipefail
+          pascal() { local IFS=-; local out=""; for p in $1; do out+="${p^}"; done; echo "$out"; }
+          # Pad relatief aan backend/ van het eerste project dat matcht.
+          proj() { local f; f=$(find backend -type f -path "*/$1/$1.csproj" | head -1)
+                   [ -n "$f" ] || { echo "Project $1 niet gevonden" >&2; exit 1; }; echo "${f#backend/}"; }
+          n="${{ matrix.name }}"; D=$DOMAIN
           {
             echo "sha=${GITHUB_SHA::7}"
-            case "${{ matrix.name }}" in
-              identity)
-                echo "context=backend"; echo "target=app"
-                echo "args<<EOF"; echo "PROJECT=$IDENTITY"; echo "ASSEMBLY=KampConnect.Identity.Service"; echo "EOF" ;;
-              identity-setup)
-                echo "context=backend"; echo "target=app"
-                echo "args<<EOF"; echo "PROJECT=$SETUP"; echo "ASSEMBLY=KampConnect.Identity.ClientRegistration"; echo "EOF" ;;
-              tenant)
-                echo "context=backend"; echo "target=app"
-                echo "args<<EOF"; echo "PROJECT=$TENANT"; echo "ASSEMBLY=KampConnect.Tenant.Service"; echo "EOF" ;;
-              tenant-migrations)
-                echo "context=backend"; echo "target=migrations"
-                echo "args<<EOF"; echo "PROJECT=$TENANT"; echo "EF_PROJECT=$TENANT_DATA"; echo "EF_STARTUP=$TENANT"; echo "EOF" ;;
-              gateway)
-                echo "context=backend"; echo "target=app"
-                echo "args<<EOF"; echo "PROJECT=$GATEWAY"; echo "ASSEMBLY=KampConnect.Gateway"; echo "EOF" ;;
+            case "$n" in
               dashboard)
                 echo "context=apps/dashboard"; echo "target="
                 echo "args<<EOF"
@@ -99,6 +107,23 @@ jobs:
                 echo "VITE_OIDC_POST_LOGOUT_REDIRECT_URI=https://app.$D/signout-callback-oidc"
                 echo "VITE_API_URL=https://api.$D"
                 echo "EOF" ;;
+              gateway)
+                P=$(proj KampConnect.Gateway)
+                echo "context=backend"; echo "target=app"
+                echo "args<<EOF"; echo "PROJECT=$P"; echo "ASSEMBLY=KampConnect.Gateway"; echo "EOF" ;;
+              identity-setup)
+                P=$(proj KampConnect.Identity.ClientRegistration)
+                echo "context=backend"; echo "target=app"
+                echo "args<<EOF"; echo "PROJECT=$P"; echo "ASSEMBLY=KampConnect.Identity.ClientRegistration"; echo "EOF" ;;
+              *-migrations)
+                X=$(pascal "${n%-migrations}")
+                S=$(proj "KampConnect.$X.Service"); C=$(proj "KampConnect.$X.Data.Context")
+                echo "context=backend"; echo "target=migrations"
+                echo "args<<EOF"; echo "PROJECT=$S"; echo "EF_PROJECT=$C"; echo "EF_STARTUP=$S"; echo "EOF" ;;
+              *)
+                X=$(pascal "$n"); S=$(proj "KampConnect.$X.Service")
+                echo "context=backend"; echo "target=app"
+                echo "args<<EOF"; echo "PROJECT=$S"; echo "ASSEMBLY=KampConnect.$X.Service"; echo "EOF" ;;
             esac
           } >> "$GITHUB_OUTPUT"
 
