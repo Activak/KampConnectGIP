@@ -18,7 +18,10 @@ public static class CorsExtension
         {
             options.AddPolicy(CorsPolicy, builder =>
             {
+                // Origins met een wildcard (https://*.staging.kampconnect.be) laten alle subdomeinen
+                // toe: nodig voor organisaties op hun eigen subdomein.
                 builder.WithOrigins(corsOrigins ?? [])
+                       .SetIsOriginAllowedToAllowWildcardSubdomains()
                        .AllowAnyHeader()
                        .AllowAnyMethod();
             });

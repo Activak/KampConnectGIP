@@ -12,4 +12,13 @@ public class TenantSnapshotRepository(KampConnectIdentityDbContext dbContext) : 
 
     public async Task<TenantSnapshot?> AddAsync(TenantSnapshot tenantSnapshot, CancellationToken ct = default) =>
         dbContext.TenantSnapshots.Add(tenantSnapshot).Entity;
+
+    public Task<TenantSnapshot?> GetBySlugAsync(string slug, CancellationToken ct = default)
+    {
+        var normalized = slug.Trim().ToLowerInvariant();
+        return dbContext.TenantSnapshots.FirstOrDefaultAsync(t => t.tenant_slug.ToLower() == normalized, ct);
+    }
+
+    public Task<List<TenantSnapshot>> GetAllAsync(CancellationToken ct = default) =>
+        dbContext.TenantSnapshots.AsNoTracking().ToListAsync(ct);
 }

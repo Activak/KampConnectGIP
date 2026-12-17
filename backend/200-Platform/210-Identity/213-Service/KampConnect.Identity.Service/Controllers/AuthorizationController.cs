@@ -29,11 +29,18 @@ namespace KampConnect.Identity.Service.Controllers;
 /// </summary>
 public class AuthorizationController(
     IUserClaimsService claimsService,
+    ITenantMembershipService tenantMembershipService,
     IOptions<KampConnectIdentitySettings> options,
     ILogger<AuthorizationController> logger) : Controller
 {
     /// <summary>Extra (niet-standaard) parameter waarmee de app kan kiezen voor welke organisatie ze inlogt.</summary>
     private const string TenantParameter = "tenant_id";
+
+    /// <summary>
+    /// Zelfde, maar met de slug van de organisatie. De webapp stuurt die mee als ze op het eigen
+    /// subdomein van de organisatie draait (activak.staging.kampconnect.be → tenant=activak).
+    /// </summary>
+    private const string TenantSlugParameter = "tenant";
 
     #region /oauth2/authorize
 
@@ -76,8 +83,17 @@ public class AuthorizationController(
             return Challenge(CookieAuthenticationDefaults.AuthenticationScheme);
         }
 
-        // Optioneel gevraagde organisatie
+        // Optioneel gevraagde organisatie: tenant_id, of anders de slug van het subdomein
         int? requestedTenant = int.TryParse((string?)request[TenantParameter], out var t) ? t : null;
+        if (requestedTenant is null && (string?)request[TenantSlugParameter] is { Length: > 0 } slug)
+        {
+            requestedTenant = await tenantMembershipService.ResolveTenantIdBySlugAsync(slug, ct);
+            if (requestedTenant is null)
+            {
+                logger.LogInformation("Onbekende organisatie '{Slug}' gevraagd door gebruiker {UserId}", slug, userId);
+                return ForbidWithError(Errors.InvalidRequest, "Deze organisatie bestaat niet.");
+            }
+        }
 
         var result = await claimsService.BuildIdentityAsync(userId, requestedTenant, ct);
         if (!result.Succeeded)
