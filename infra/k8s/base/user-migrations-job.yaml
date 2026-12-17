@@ -1,0 +1,44 @@
+# User: EF Core-migratiebundle (dotnet ef migrations bundle). Idempotent; maakt de database aan.
+# Gegenereerd via lab.kampconnect.be/handleiding.html
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: user-migrations
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        app: user-migrations
+    spec:
+      restartPolicy: OnFailure
+      imagePullSecrets:
+        - name: ghcr-pull
+      containers:
+        - name: user-migrations
+          image: kampconnect/user-migrations
+          imagePullPolicy: Always
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kampconnect-secrets
+                  key: POSTGRES_PASSWORD
+            - name: USER_DB
+              value: "Host=postgres;Port=5432;Database=kampconnect_user;Username=postgres;Password=$(POSTGRES_PASSWORD)"
+            # De bundle bouwt de host van de User-service op (niet gestart), en die kan
+            # deze connection string eisen. Er wordt niet mee verbonden.
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kampconnect-secrets
+                  key: RABBITMQ_PASSWORD
+            - name: ConnectionStrings__messaging
+              value: "amqp://kampconnect:$(RABBITMQ_PASSWORD)@rabbitmq:5672"
+          args: ["--connection", "$(USER_DB)"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi

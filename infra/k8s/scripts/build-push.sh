@@ -35,6 +35,8 @@ SETUP="200-Platform/210-Identity/214-Console Apps/KampConnect.Identity.ClientReg
 TENANT=200-Platform/220-Tenant/223-Service/KampConnect.Tenant.Service/KampConnect.Tenant.Service.csproj
 TENANT_DATA=200-Platform/220-Tenant/221-Data/KampConnect.Tenant.Data.Context/KampConnect.Tenant.Data.Context.csproj
 GATEWAY=100-Gateway/KampConnect.Gateway/KampConnect.Gateway.csproj
+USER_SVC="200-Platform/230-User/233-Service/KampConnect.User.Service/KampConnect.User.Service.csproj"
+USER_SVC_DATA="200-Platform/230-User/231-Data/KampConnect.User.Data.Context/KampConnect.User.Data.Context.csproj"
 
 build_one() {
   case "$1" in
@@ -50,12 +52,15 @@ build_one() {
                          --build-arg "VITE_OIDC_REDIRECT_URI=https://app.$DOMAIN/signin-oidc" \
                          --build-arg "VITE_OIDC_POST_LOGOUT_REDIRECT_URI=https://app.$DOMAIN/signout-callback-oidc" \
                          --build-arg "VITE_API_URL=https://api.$DOMAIN" ;;
+    user)              build user "$B" --target app --build-arg "PROJECT=$USER_SVC" --build-arg ASSEMBLY=KampConnect.User.Service ;;
+    user-migrations) build user-migrations "$B" --target migrations --build-arg "PROJECT=$USER_SVC" \
+                         --build-arg "EF_PROJECT=$USER_SVC_DATA" --build-arg "EF_STARTUP=$USER_SVC" ;;
     *) echo "Onbekend image: $1" >&2; exit 1 ;;
   esac
 }
 
 TARGETS=("$@")
-[[ ${#TARGETS[@]} -eq 0 ]] && TARGETS=(identity identity-setup tenant tenant-migrations gateway dashboard)
+[[ ${#TARGETS[@]} -eq 0 ]] && TARGETS=(identity identity-setup tenant tenant-migrations gateway dashboard user user-migrations)
 for t in "${TARGETS[@]}"; do build_one "$t"; done
 
 echo "✔ Klaar: ${TARGETS[*]} ($SHA)"

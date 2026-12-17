@@ -46,6 +46,12 @@ images:
   - name: kampconnect/dashboard
     newName: ghcr.io/xvn09/kampconnect-dashboard
     newTag: staging
+  - name: kampconnect/user
+    newName: ghcr.io/xvn09/kampconnect-user
+    newTag: staging
+  - name: kampconnect/user-migrations
+    newName: ghcr.io/xvn09/kampconnect-user-migrations
+    newTag: staging
 
 configMapGenerator:
   - name: identity-config
@@ -58,6 +64,8 @@ configMapGenerator:
     envs: [config/tenant.env]
   - name: gateway-config
     envs: [config/gateway.env]
+  - name: user-config
+    envs: [config/user.env]
 
 # Alles onder secrets/ wordt door init-staging.sh gemaakt en staat NIET in git.
 secretGenerator:
