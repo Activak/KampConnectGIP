@@ -4,6 +4,7 @@
 #  (lab.kampconnect.be, knop "Update") of manueel via "Run workflow".
 #
 #  Nieuwe service? Niets aan te passen: de workflow volgt de naamgeving.
+#    "web"             → apps/web/Dockerfile (elke apps/<naam> met een Dockerfile)
 #    "camp"            → backend/**/KampConnect.Camp.Service/KampConnect.Camp.Service.csproj
 #    "camp-migrations" → EF-bundle van KampConnect.Camp.Data.Context (+ Service als startup)
 #  Met input "camp" bouwt hij beide (de migraties enkel als er een Migrations-map is).
@@ -122,9 +123,18 @@ jobs:
                 echo "context=backend"; echo "target=migrations"
                 echo "args<<EOF"; echo "PROJECT=$S"; echo "EF_PROJECT=$C"; echo "EF_STARTUP=$S"; echo "EOF" ;;
               *)
-                X=$(pascal "$n"); S=$(proj "KampConnect.$X.Service")
-                echo "context=backend"; echo "target=app"
-                echo "args<<EOF"; echo "PROJECT=$S"; echo "ASSEMBLY=KampConnect.$X.Service"; echo "EOF" ;;
+                # Webapp in apps/<naam> met een eigen Dockerfile (bv. apps/web): standaard-adressen als build-args.
+                if [ -f "apps/$n/Dockerfile" ]; then
+                  echo "context=apps/$n"; echo "target="
+                  echo "args<<EOF"
+                  echo "VITE_OIDC_AUTHORITY=https://auth.$D/"
+                  echo "VITE_API_URL=https://api.$D"
+                  echo "EOF"
+                else
+                  X=$(pascal "$n"); S=$(proj "KampConnect.$X.Service")
+                  echo "context=backend"; echo "target=app"
+                  echo "args<<EOF"; echo "PROJECT=$S"; echo "ASSEMBLY=KampConnect.$X.Service"; echo "EOF"
+                fi ;;
             esac
           } >> "$GITHUB_OUTPUT"
 
