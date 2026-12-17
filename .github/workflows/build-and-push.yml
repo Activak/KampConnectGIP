@@ -1,0 +1,115 @@
+# =====================================================================================
+#  Bouwt KampConnect-images en pusht ze naar ghcr.io/xvn09 (zelfde als
+#  infra/k8s/scripts/build-push.sh). Gestart vanuit het lab-dashboard
+#  (lab.kampconnect.be, knop "Update") of manueel via "Run workflow".
+#
+#  Tags: :staging (gebruikt door de overlay) en :<korte commit>.
+#  Nodig: repo-secret GHCR_TOKEN (classic token van XVN09 met write:packages),
+#  omdat de images onder het account xvn09 staan en niet onder deze organisatie.
+# =====================================================================================
+name: build-and-push
+
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: "Wat bouwen: all, identity, identity-setup, tenant, tenant-migrations, gateway of dashboard"
+        required: true
+        default: all
+
+concurrency:
+  group: build-${{ inputs.service }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io/xvn09
+  DOMAIN: staging.kampconnect.be
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.t.outputs.targets }}
+    steps:
+      - id: t
+        run: |
+          case "${{ inputs.service }}" in
+            all)       t='["identity","identity-setup","tenant","tenant-migrations","gateway","dashboard"]' ;;
+            identity)  t='["identity","identity-setup"]' ;;
+            tenant)    t='["tenant","tenant-migrations"]' ;;
+            identity-setup|tenant-migrations|gateway|dashboard) t='["${{ inputs.service }}"]' ;;
+            *) echo "Onbekende service: ${{ inputs.service }}"; exit 1 ;;
+          esac
+          echo "targets=$t" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJson(needs.plan.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # driver: docker = ingebouwde builder; geen moby/buildkit-pull van Docker Hub nodig.
+      - uses: docker/setup-buildx-action@v3
+        with:
+          driver: docker
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: XVN09
+          password: ${{ secrets.GHCR_TOKEN }}
+
+      - name: Build-instellingen
+        id: cfg
+        run: |
+          IDENTITY=200-Platform/210-Identity/213-Service/KampConnect.Identity.Service/KampConnect.Identity.Service.csproj
+          SETUP="200-Platform/210-Identity/214-Console Apps/KampConnect.Identity.ClientRegistration/KampConnect.Identity.ClientRegistration.csproj"
+          TENANT=200-Platform/220-Tenant/223-Service/KampConnect.Tenant.Service/KampConnect.Tenant.Service.csproj
+          TENANT_DATA=200-Platform/220-Tenant/221-Data/KampConnect.Tenant.Data.Context/KampConnect.Tenant.Data.Context.csproj
+          GATEWAY=100-Gateway/KampConnect.Gateway/KampConnect.Gateway.csproj
+          D=$DOMAIN
+          {
+            echo "sha=${GITHUB_SHA::7}"
+            case "${{ matrix.name }}" in
+              identity)
+                echo "context=backend"; echo "target=app"
+                echo "args<<EOF"; echo "PROJECT=$IDENTITY"; echo "ASSEMBLY=KampConnect.Identity.Service"; echo "EOF" ;;
+              identity-setup)
+                echo "context=backend"; echo "target=app"
+                echo "args<<EOF"; echo "PROJECT=$SETUP"; echo "ASSEMBLY=KampConnect.Identity.ClientRegistration"; echo "EOF" ;;
+              tenant)
+                echo "context=backend"; echo "target=app"
+                echo "args<<EOF"; echo "PROJECT=$TENANT"; echo "ASSEMBLY=KampConnect.Tenant.Service"; echo "EOF" ;;
+              tenant-migrations)
+                echo "context=backend"; echo "target=migrations"
+                echo "args<<EOF"; echo "PROJECT=$TENANT"; echo "EF_PROJECT=$TENANT_DATA"; echo "EF_STARTUP=$TENANT"; echo "EOF" ;;
+              gateway)
+                echo "context=backend"; echo "target=app"
+                echo "args<<EOF"; echo "PROJECT=$GATEWAY"; echo "ASSEMBLY=KampConnect.Gateway"; echo "EOF" ;;
+              dashboard)
+                echo "context=apps/dashboard"; echo "target="
+                echo "args<<EOF"
+                echo "VITE_OIDC_AUTHORITY=https://auth.$D/"
+                echo "VITE_OIDC_CLIENT_ID=kampconnect-dashboard"
+                echo "VITE_OIDC_REDIRECT_URI=https://app.$D/signin-oidc"
+                echo "VITE_OIDC_POST_LOGOUT_REDIRECT_URI=https://app.$D/signout-callback-oidc"
+                echo "VITE_API_URL=https://api.$D"
+                echo "EOF" ;;
+            esac
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ steps.cfg.outputs.context }}
+          target: ${{ steps.cfg.outputs.target }}
+          build-args: ${{ steps.cfg.outputs.args }}
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/kampconnect-${{ matrix.name }}:staging
+            ${{ env.REGISTRY }}/kampconnect-${{ matrix.name }}:${{ steps.cfg.outputs.sha }}
+          labels: org.opencontainers.image.source=https://github.com/XVN09/KampConnectGIP
