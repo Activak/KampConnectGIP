@@ -9,6 +9,7 @@ import { AuthProvider } from "react-oidc-context";
 import TenantsPage from "./pages/TenantsPage";
 import SignInCallback from "./pages/SignInCallback";
 import SignOutCallBack from "./pages/SignOutCallBack";
+import RegisterPage from "./pages/RegisterPage";
 
 const App = () => {
     return (
@@ -21,6 +22,7 @@ const App = () => {
                     </Route>
                     <Route path="/choose-tenant" element={<ChooseTenantPage />} />
                     <Route path="/" element={<HomePage />} />
+                    <Route path="/register" element={<RegisterPage />} />
                     <Route path="/signin-oidc" element={<SignInCallback />} />
                     <Route path="/signout-callback-oidc" element={<SignOutCallBack />} />
                     <Route path="*" element={<NotFoundPage />} />
