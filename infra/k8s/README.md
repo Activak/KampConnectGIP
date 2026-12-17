@@ -1,11 +1,12 @@
 # Kubernetes (k3s): staging
 
-Identity, Tenant, de YARP-gateway en het dashboard op de lokale k3s-cluster
+Identity, Tenant, de YARP-gateway, het dashboard en de publieke website op de lokale k3s-cluster
 (server `192.168.2.132`, amd64-workers, Traefik als ingress), publiek bereikbaar via de
 Cloudflare Tunnel met het certificaat `*.staging.kampconnect.be`.
 
 | URL | Wat |
 |---|---|
+| `https://staging.kampconnect.be` | Publieke website (landingspagina, `apps/web`) |
 | `https://app.staging.kampconnect.be` | Dashboard |
 | `https://auth.staging.kampconnect.be` | Identity: loginpagina, `/oauth2/*`, `/.well-known/*` |
 | `https://api.staging.kampconnect.be` | Gateway: `/identity/api/...`, `/tenant/...` |
@@ -19,10 +20,12 @@ bereiken. Zie "Nog te doen" voor wat er vóór echte gebruikers moet gebeuren.
 browser ─https─▶ Cloudflare (TLS) ─tunnel─▶ cloudflared ─http─▶ Traefik ─http─▶ identity  (auth-host)
                                                                          ─http─▶ gateway ─▶ identity / tenant  (api-host)
                                                                          ─http─▶ dashboard (app-host)
+                                                                         ─http─▶ web (staging.kampconnect.be)
 ```
 
 De tunnel (namespace `cloudflared`, routes in het Cloudflare-dashboard) stuurt
-`*.staging.kampconnect.be` naar Traefik op poort 80. De Ingress gebruikt daarom het
+`*.staging.kampconnect.be` naar Traefik op poort 80. Het kale domein `staging.kampconnect.be`
+(de website) valt niet onder die wildcard en heeft een eigen tunnelroute naar dezelfde Traefik. De Ingress gebruikt daarom het
 entrypoint `web`; TLS gebeurt volledig bij Cloudflare.
 
 ```
@@ -37,7 +40,7 @@ scripts/              init-staging.sh, build-push.sh, deploy.sh
 ```
 
 Images: één generieke [backend/Dockerfile](../../backend/Dockerfile) (target `app` of `migrations`)
-en [apps/dashboard/Dockerfile](../../apps/dashboard/Dockerfile).
+en [apps/dashboard/Dockerfile](../../apps/dashboard/Dockerfile) en [apps/web/Dockerfile](../../apps/web/Dockerfile).
 
 ## Eenmalig
 

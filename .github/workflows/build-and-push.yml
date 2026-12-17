@@ -129,6 +129,7 @@ jobs:
                   echo "args<<EOF"
                   echo "VITE_OIDC_AUTHORITY=https://auth.$D/"
                   echo "VITE_API_URL=https://api.$D"
+                  echo "VITE_DASHBOARD_URL=https://app.$D"
                   echo "EOF"
                 else
                   X=$(pascal "$n"); S=$(proj "KampConnect.$X.Service")

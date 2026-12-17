@@ -21,5 +21,6 @@ resources:
   - tenant.yaml
   - gateway.yaml
   - dashboard.yaml
+  - web.yaml
   - user-migrations-job.yaml
   - user.yaml

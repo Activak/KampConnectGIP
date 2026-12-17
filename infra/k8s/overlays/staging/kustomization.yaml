@@ -2,6 +2,7 @@
 #     https://auth.staging.kampconnect.be  → identity   (OAuth/OIDC, loginpagina)
 #     https://api.staging.kampconnect.be   → gateway    (/identity/api/..., /tenant/...)
 #     https://app.staging.kampconnect.be   → dashboard
+#     https://staging.kampconnect.be       → web        (publieke website / landingspagina)
 #
 #   Eerst: infra/k8s/scripts/init-staging.sh (maakt secrets/ met wachtwoorden en de OpenIddict-certificaten)
 #   Dan:   infra/k8s/scripts/deploy.sh
@@ -45,6 +46,9 @@ images:
     newTag: staging
   - name: kampconnect/dashboard
     newName: ghcr.io/xvn09/kampconnect-dashboard
+    newTag: staging
+  - name: kampconnect/web
+    newName: ghcr.io/xvn09/kampconnect-web
     newTag: staging
   - name: kampconnect/user
     newName: ghcr.io/xvn09/kampconnect-user

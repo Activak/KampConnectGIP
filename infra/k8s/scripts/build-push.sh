@@ -8,6 +8,7 @@
 #
 #  Gebruik:  infra/k8s/scripts/build-push.sh              # alles
 #            infra/k8s/scripts/build-push.sh gateway tenant
+#            infra/k8s/scripts/build-push.sh web dashboard
 # =====================================================================================
 set -euo pipefail
 
@@ -53,6 +54,8 @@ build_one() {
                          --build-arg "VITE_OIDC_POST_LOGOUT_REDIRECT_URI=https://app.$DOMAIN/signout-callback-oidc" \
                          --build-arg "VITE_API_URL=https://api.$DOMAIN" \
                          --build-arg "VITE_TENANT_SUBDOMAINS=true" ;;
+    web)               build web "$REPO/apps/web" \
+                         --build-arg "VITE_DASHBOARD_URL=https://app.$DOMAIN" ;;
     user)              build user "$B" --target app --build-arg "PROJECT=$USER_SVC" --build-arg ASSEMBLY=KampConnect.User.Service ;;
     user-migrations) build user-migrations "$B" --target migrations --build-arg "PROJECT=$USER_SVC" \
                          --build-arg "EF_PROJECT=$USER_SVC_DATA" --build-arg "EF_STARTUP=$USER_SVC" ;;
@@ -61,7 +64,7 @@ build_one() {
 }
 
 TARGETS=("$@")
-[[ ${#TARGETS[@]} -eq 0 ]] && TARGETS=(identity identity-setup tenant tenant-migrations gateway dashboard user user-migrations)
+[[ ${#TARGETS[@]} -eq 0 ]] && TARGETS=(identity identity-setup tenant tenant-migrations gateway dashboard web user user-migrations)
 for t in "${TARGETS[@]}"; do build_one "$t"; done
 
 echo "✔ Klaar: ${TARGETS[*]} ($SHA)"

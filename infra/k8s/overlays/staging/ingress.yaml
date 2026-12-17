@@ -42,6 +42,19 @@ spec:
                 name: dashboard
                 port:
                   name: http
+    # Publieke website (landingspagina) op het kale domein. Valt NIET onder de wildcard
+    # hieronder (*.staging… dekt enkel subdomeinen) en heeft in Cloudflare een eigen
+    # tunnelroute nodig: staging.kampconnect.be → Traefik.
+    - host: staging.kampconnect.be
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  name: http
 ---
 # Organisaties op hun eigen subdomein: activak.staging.kampconnect.be, kazoo.staging.kampconnect.be, …
 # → de webapp, die de organisatie uit het adres haalt. Aparte Ingress met lage prioriteit, zodat

@@ -64,6 +64,7 @@ for d in $APPS; do $K rollout status "$d" --timeout=5m; done
 cat <<EOF
 
 ✔ Staging draait:
+   Website:    https://$DOMAIN
    Dashboard:  https://app.$DOMAIN
    Identity:   https://auth.$DOMAIN/.well-known/openid-configuration
    Gateway:    https://api.$DOMAIN/healthz
