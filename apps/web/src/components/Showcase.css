@@ -1,0 +1,358 @@
+.showcase {
+    padding-bottom: clamp(1rem, 3vw, 2rem);
+}
+
+.showcase__stage {
+    position: relative;
+}
+
+.showcase__photo {
+    width: 100%;
+    aspect-ratio: 16 / 7;
+    object-fit: cover;
+    object-position: center 60%;
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+}
+
+/* ---------- Telefoon ---------- */
+.showcase__phone {
+    position: absolute;
+    right: clamp(1.5rem, 6vw, 110px);
+    top: 50%;
+    translate: 0 -50%;
+    width: clamp(220px, 18vw, 280px);
+}
+
+/* Toestel: zwarte rand met afgeronde hoeken; het scherm zit erin met een iets kleinere radius. */
+.phone {
+    position: relative;
+    aspect-ratio: 9 / 19;
+    padding: 9px;
+    border-radius: 44px;
+    background: #111;
+    box-shadow:
+        0 30px 60px -20px #00000080,
+        0 0 0 1px #ffffff26 inset,
+        0 0 0 2px #2a2a2a;
+}
+
+.phone__screen {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    border-radius: 36px;
+    overflow: hidden;
+    background: var(--bg-soft);
+}
+
+/* ---------- Statusbalk: uur links, Dynamic Island in het midden, iconen rechts ---------- */
+.phone__status {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    padding: 10px 18px 4px;
+    background: var(--surface);
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.phone__time {
+    justify-self: start;
+    padding-left: 6px;
+}
+
+.phone__island {
+    width: 74px;
+    height: 22px;
+    border-radius: 12px;
+    background: #111;
+}
+
+.phone__indicators {
+    justify-self: end;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.phone__battery {
+    position: relative;
+    display: inline-block;
+    width: 20px;
+    height: 10px;
+    padding: 1.5px;
+    border: 1.5px solid currentColor;
+    border-radius: 3px;
+    opacity: 0.9;
+}
+
+.phone__battery span {
+    display: block;
+    width: 75%;
+    height: 100%;
+    border-radius: 1px;
+    background: currentColor;
+}
+
+/* Batterijknopje */
+.phone__battery::after {
+    content: "";
+    position: absolute;
+    right: -4px;
+    top: 50%;
+    translate: 0 -50%;
+    width: 2px;
+    height: 4px;
+    border-radius: 0 1px 1px 0;
+    background: currentColor;
+}
+
+/* ---------- Chatkop ---------- */
+.phone__header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 8px 12px 10px 8px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line-soft);
+    font-size: 0.8rem;
+    line-height: 1.2;
+}
+
+.phone__back {
+    flex-shrink: 0;
+    color: var(--green-text);
+}
+
+.phone__header span:last-child {
+    display: grid;
+}
+
+.phone__header small {
+    color: var(--muted);
+}
+
+.phone__avatar {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--green-fill);
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 600;
+}
+
+/* ---------- Berichten: onderaan uitgelijnd, zoals een chat die naar beneden gescrold is ---------- */
+.phone__body {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 10px 12px;
+    font-size: 0.72rem;
+    line-height: 1.35;
+}
+
+.phone__day {
+    align-self: center;
+    padding: 2px 10px;
+    border-radius: var(--radius-pill);
+    background: #0000000d;
+    color: var(--muted);
+    font-size: 0.65rem;
+}
+
+/* ---------- Onderkant: invoerveld + home-streepje ---------- */
+.phone__composer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px 6px;
+    background: var(--surface);
+    border-top: 1px solid var(--line-soft);
+}
+
+.phone__composer-plus {
+    flex-shrink: 0;
+    color: var(--green-text);
+}
+
+.phone__input {
+    flex: 1;
+    padding: 7px 12px;
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-pill);
+    background: var(--bg-soft);
+    color: var(--muted);
+    font-size: 0.7rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.phone__send {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--green-fill);
+    color: #fff;
+}
+
+.phone__home {
+    flex-shrink: 0;
+    height: 22px;
+    background: var(--surface);
+    position: relative;
+}
+
+.phone__home::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    width: 38%;
+    height: 4px;
+    border-radius: 2px;
+    background: #111;
+}
+
+.msg {
+    display: grid;
+    gap: 4px;
+    max-width: 88%;
+    padding: 8px 10px;
+    border-radius: 14px 14px 14px 4px;
+    background: var(--surface);
+    box-shadow: 0 1px 2px #0000001a;
+}
+
+.msg__author {
+    font-weight: 600;
+    color: var(--green-text);
+}
+
+.msg__photo {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+.msg__meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    justify-self: end;
+    color: var(--muted);
+    font-size: 0.68rem;
+}
+
+.msg--announce {
+    max-width: 100%;
+    border-radius: 14px;
+    background: var(--green-fill);
+    color: #fff;
+}
+
+.msg__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.msg--own {
+    align-self: flex-end;
+    border-radius: 14px 14px 4px 14px;
+    background: var(--green-100);
+}
+
+/* ---------- Melding ---------- */
+.showcase__toast {
+    position: absolute;
+    left: clamp(1rem, 4vw, 64px);
+    bottom: clamp(1rem, 4vw, 56px);
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1.25rem 0.75rem 0.75rem;
+    border-radius: 18px;
+    background: #ffffffeb;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 32px -12px #00000066;
+    line-height: 1.25;
+}
+
+.showcase__toast span:last-child {
+    display: grid;
+}
+
+.showcase__toast small {
+    color: var(--muted);
+}
+
+.showcase__toast-icon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--green-fill);
+    color: #fff;
+}
+
+/* Zacht zweven: enkel als de bezoeker geen beperkte beweging gevraagd heeft. */
+@media (prefers-reduced-motion: no-preference) {
+    .showcase__phone .phone {
+        animation: float 6s ease-in-out infinite;
+    }
+
+    .showcase__toast {
+        animation: float 6s ease-in-out -3s infinite;
+    }
+}
+
+@keyframes float {
+    50% {
+        transform: translateY(-8px);
+    }
+}
+
+/* ---------- Kleine schermen: telefoon onder de foto ---------- */
+@media (max-width: 900px) {
+    .showcase__photo {
+        aspect-ratio: 4 / 3;
+    }
+
+    .showcase__phone {
+        position: relative;
+        right: auto;
+        top: auto;
+        translate: none;
+        width: min(280px, 75%);
+        margin: -120px auto 0;
+    }
+
+    .showcase__toast {
+        left: 50%;
+        bottom: auto;
+        top: 1rem;
+        translate: -50% 0;
+        white-space: nowrap;
+    }
+}

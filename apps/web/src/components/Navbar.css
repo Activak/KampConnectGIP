@@ -1,0 +1,166 @@
+.navbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: #ffffffeb;
+    backdrop-filter: saturate(1.4) blur(12px);
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+/* Zodra er inhoud onder de navbar schuift: subtiele scheiding. */
+.navbar.is-scrolled {
+    border-bottom-color: var(--line-soft);
+    box-shadow: 0 6px 20px -14px #00000040;
+}
+
+.navbar__inner {
+    display: flex;
+    align-items: center;
+    gap: clamp(1.5rem, 4vw, 80px);
+    min-height: var(--nav-height);
+}
+
+.navbar__logo img {
+    height: clamp(44px, 4.2vw, 68px);
+    width: auto;
+}
+
+.navbar__menu {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: clamp(1.5rem, 3vw, 3rem);
+    flex: 1;
+}
+
+.navbar__links {
+    display: flex;
+    align-items: center;
+    gap: clamp(1.25rem, 2.6vw, 45px);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: var(--fs-nav);
+    font-weight: 400;
+}
+
+.navbar__links a {
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.navbar__links a:hover {
+    color: var(--green-text);
+}
+
+.navbar__actions {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+}
+
+.navbar__toggle {
+    display: none;
+    margin-left: auto;
+    padding: 0.5rem;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+}
+
+/* ---------- Taalkeuze ----------
+   Zelfde hoogte, vorm en rand als de lichte knop ernaast: één lijn in de navbar. */
+.language-select {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    color: var(--ink-2);
+}
+
+.language-select select {
+    appearance: none;
+    /* Een select is standaard zo breed als zijn langste optie ("English (coming soon)").
+       field-sizing past de breedte aan de gekozen taal aan; de vaste breedte is de terugval. */
+    field-sizing: content;
+    width: calc(6.5em + 94px);
+    min-height: 54px;
+    padding: 0 48px 0 46px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--ink);
+    font: 400 var(--fs-nav) / 1.2 var(--font-ui);
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.language-select select:hover {
+    border-color: var(--green);
+    background: var(--bg-soft);
+}
+
+.language-select__globe,
+.language-select__chevron {
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+    pointer-events: none;
+}
+
+.language-select__globe {
+    left: 18px;
+}
+
+.language-select__chevron {
+    right: 18px;
+}
+
+/* ---------- Kleinere schermen: menu inklappen ---------- */
+@media (max-width: 1180px) {
+    .navbar__toggle {
+        display: inline-flex;
+    }
+
+    .navbar__menu {
+        display: none;
+        position: absolute;
+        inset: 100% 0 auto 0;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 1.5rem;
+        padding: 1.5rem var(--gutter) 2rem;
+        background: var(--surface);
+        border-top: 1px solid var(--line-soft);
+        box-shadow: 0 12px 16px -12px #00000040;
+    }
+
+    .navbar__menu.is-open {
+        display: flex;
+    }
+
+    .navbar__links {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.25rem;
+        font-size: 1.25rem;
+    }
+
+    /* Aanraakvlak van minstens 44px hoog over de volle breedte. */
+    .navbar__links a {
+        display: flex;
+        align-items: center;
+        min-height: 48px;
+    }
+
+    .navbar__actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .language-select,
+    .language-select select {
+        width: 100%;
+    }
+}

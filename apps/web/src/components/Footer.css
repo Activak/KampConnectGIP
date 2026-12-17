@@ -1,0 +1,93 @@
+.footer {
+    background: var(--bg-soft);
+    border-top: 1px solid var(--line-soft);
+}
+
+.footer__inner {
+    display: grid;
+    grid-template-columns: 2fr repeat(3, 1fr);
+    gap: 2.5rem var(--card-gap-x);
+    padding-block: clamp(2.5rem, 5vw, 4.5rem);
+}
+
+.footer__brand img {
+    height: 60px;
+    width: auto;
+}
+
+.footer__brand p {
+    margin-top: 1rem;
+    max-width: 36ch;
+    color: var(--ink-2);
+}
+
+.footer__col h2 {
+    margin-bottom: 1rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+}
+
+.footer__col ul {
+    display: grid;
+    gap: 0.6rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.footer__col a,
+.footer__link-button {
+    color: var(--ink-2);
+    text-decoration: none;
+}
+
+.footer__link-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+.footer__col a:hover,
+.footer__link-button:hover {
+    color: var(--green-text);
+    text-decoration: underline;
+}
+
+.footer__bottom {
+    padding-block: 1.5rem;
+    border-top: 1px solid var(--line-soft);
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+@media (max-width: 900px) {
+    .footer__inner {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .footer__brand {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 560px) {
+    .footer__inner {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Aanraakschermen en smalle vensters: links minstens 44px hoog, zonder extra tussenruimte. */
+@media (pointer: coarse), (max-width: 680px) {
+    .footer__col ul {
+        gap: 0;
+    }
+
+    .footer__col a,
+    .footer__link-button {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+    }
+}

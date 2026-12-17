@@ -5,6 +5,7 @@ De frontends van KampConnect. Elke app krijgt een eigen map:
 | Map | App | Voor wie |
 |---|---|---|
 | `mobile/` | Flutter-app | kinderen, ouders, animatoren en kampleiding |
+| `web/` | Publieke website (landingspagina + juridische pagina's) | bezoekers; "Gratis starten" → `dashboard/register` |
 | `dashboard/` | Webdashboard | organisaties en kampleiding: inschrijven, kampen opzetten en koppelen |
 | `parent-portal/` | Ouderportaal op `ouder.kampconnect.be` | ouders die de app niet gebruiken |
 

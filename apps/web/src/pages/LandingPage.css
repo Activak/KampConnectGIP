@@ -1,0 +1,633 @@
+/* Ankers niet verstoppen achter de sticky navbar. */
+section[id] {
+    scroll-margin-top: var(--nav-height);
+}
+
+/* ---------- Intro ---------- */
+.hero {
+    /* Zachte groene gloed: geeft diepte zonder de leesrichting te verstoren. */
+    background:
+        radial-gradient(60% 70% at 50% 0%, #44936b1f 0%, transparent 70%),
+        radial-gradient(30% 40% at 12% 30%, #5fa8d814 0%, transparent 70%),
+        radial-gradient(30% 40% at 88% 40%, #d9a03914 0%, transparent 70%);
+}
+
+.hero__inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding-block: clamp(2.5rem, 5vw, 88px) clamp(2rem, 4vw, 64px);
+    text-align: center;
+}
+
+.hero__badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0.25rem 1.25rem;
+    border-radius: var(--radius-pill);
+    background: var(--green-fill);
+    color: #fff;
+    font-weight: 600;
+    font-size: 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.hero__title {
+    max-width: 1060px;
+    padding: 10px;
+    font: 900 var(--fs-title) / 1.12 var(--font-display);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+}
+
+/* Lange Nederlandse woorden ("communicatiekanalen") enkel op smalle schermen afbreken. */
+@media (max-width: 600px) {
+    .hero__title,
+    .section__title {
+        hyphens: auto;
+    }
+}
+
+.hero__lead {
+    max-width: 62ch;
+    padding: 10px;
+    font-size: var(--fs-lead);
+    font-weight: 400;
+    color: var(--ink-2);
+    text-wrap: balance;
+}
+
+.hero__actions {
+    display: flex;
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: clamp(1rem, 2.5vw, 43px);
+    margin-top: 1.25rem;
+}
+
+.hero__facts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 1.75rem;
+    margin: 1.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-size: 0.95rem;
+}
+
+.hero__facts li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.hero__facts li::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+}
+
+/* ---------- Secties ----------
+   Eén vast ritme: elke sectie = kop (titel + intro) → inhoud, met dezelfde ruimte ertussen.
+   Afwisselend wit en zachtgroen maakt de overgang tussen secties zichtbaar. */
+.section__inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(2rem, 3.5vw, 56px);
+    padding-block: clamp(3.5rem, 7vw, 120px);
+}
+
+.section--soft {
+    background: var(--bg-soft);
+    border-block: 1px solid var(--line-soft);
+}
+
+.section__head {
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+    max-width: 900px;
+    text-align: center;
+}
+
+.section__title {
+    overflow-wrap: break-word;
+    font: 600 var(--fs-subtitle) / 1.15 var(--font-display);
+    letter-spacing: -0.01em;
+}
+
+.section__intro {
+    font-size: var(--fs-lead);
+    color: var(--ink-2);
+    text-wrap: balance;
+}
+
+.section__intro a {
+    color: var(--green-700);
+}
+
+/* ---------- Kaartenraster (3 kolommen, 515px breed in Figma) ---------- */
+.card-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--card-gap-y) var(--card-gap-x);
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.card__title {
+    font: 600 var(--fs-card-title) / 1.2 var(--font-display);
+    letter-spacing: -0.016em;
+}
+
+.card__text {
+    margin-top: 17px;
+    font-size: var(--fs-card-text);
+    font-weight: 400;
+}
+
+/* Onvolledige laatste rij centreren i.p.v. links laten hangen. */
+.card-grid--centered {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.card-grid--centered > li {
+    flex: 0 1 calc((100% - 2 * var(--card-gap-x)) / 3);
+    min-width: 0;
+}
+
+/* "Kader waarom" */
+.feature-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 31px;
+    min-height: 188px;
+    padding: 25px 24px;
+}
+
+/* "Kader iedereen" */
+.role-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 188px;
+    padding: 2rem clamp(1.25rem, 3vw, 56px);
+    text-align: center;
+    overflow-wrap: break-word;
+}
+
+/* ---------- Prijzen ---------- */
+.card-grid--stretch {
+    align-items: stretch;
+}
+
+.plan-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 2rem clamp(1.5rem, 2.5vw, 2.5rem);
+}
+
+.plan-card--highlighted {
+    outline: 3px solid var(--green);
+}
+
+.plan-card__badge {
+    position: absolute;
+    top: -16px;
+    right: 1.5rem;
+    padding: 0.2rem 1rem;
+    border-radius: var(--radius-pill);
+    background: var(--green-fill);
+    color: #fff;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.plan-card__price {
+    margin-top: 1rem;
+    font: 900 clamp(2rem, 2.4vw, 2.75rem) / 1.1 var(--font-display);
+}
+
+.plan-card__price span {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 1rem;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.plan-card__features {
+    display: grid;
+    gap: 0.75rem;
+    margin: 1.5rem 0 2rem;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-card-text);
+}
+
+.plan-card__features li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.plan-card__cta {
+    margin-top: auto;
+    width: 100%;
+}
+
+/* ---------- FAQ ---------- */
+.faq {
+    display: grid;
+    gap: 1.25rem;
+    width: min(1080px, 100%);
+}
+
+.faq__item {
+    padding: 0 clamp(1.25rem, 2.5vw, 2rem);
+}
+
+.faq__item summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 1.5rem;
+    cursor: pointer;
+    list-style: none;
+}
+
+.faq__item summary::-webkit-details-marker {
+    display: none;
+}
+
+.faq__item summary h3 {
+    font: 600 var(--fs-card-title) / 1.25 var(--font-display);
+}
+
+.faq__arrow {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--green-soft);
+    transition: transform 0.2s, background-color 0.2s;
+}
+
+.faq__arrow img {
+    width: 24px;
+    height: 24px;
+}
+
+.faq__item summary:hover .faq__arrow {
+    background: #44936b59;
+}
+
+.faq__item[open] .faq__arrow {
+    transform: rotate(180deg);
+}
+
+.faq__item .card__text {
+    margin-top: 0;
+    padding-bottom: 1.5rem;
+    max-width: 70ch;
+    color: var(--ink-2);
+}
+
+/* ---------- Call-to-action ---------- */
+.cta {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+    padding: clamp(3rem, 7vw, 7rem) var(--gutter);
+    border-radius: var(--radius-card);
+    background: var(--green-fill);
+    color: #fff;
+    text-align: center;
+}
+
+/* Kampvuurfoto achter de band, met een donkergroene laag zodat witte tekst leesbaar blijft. */
+.cta__photo {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.cta::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    /* Laag blijft minstens ~75% dekkend: witte tekst houdt ruim 4,5:1, ook boven de vlammen. */
+    background: linear-gradient(120deg, #1d4032eb 0%, #1d4032cc 55%, #2f7a5cbf 100%);
+}
+
+.cta h2 {
+    font: 600 clamp(1.75rem, 2.5vw + 0.5rem, 3rem) / 1.2 var(--font-display);
+    text-wrap: balance;
+}
+
+.cta p {
+    font-size: var(--fs-lead);
+}
+
+.cta__button {
+    margin-top: 1rem;
+    background: #fff;
+    color: var(--green-700);
+    border: 1px solid #fff;
+}
+
+.cta__button:hover {
+    background: var(--bg-soft);
+}
+
+/* ---------- Eyebrow (klein label boven een titel) ---------- */
+.eyebrow {
+    color: var(--green-text);
+    font-weight: 600;
+    font-size: 0.95rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.section__title--left {
+    text-align: left;
+}
+
+/* ---------- Zo werkt het: 3 stappen verbonden door één lijn ---------- */
+.steps {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--card-gap-x);
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: none;
+}
+
+/* De lijn loopt door het midden van de bolletjes, van het eerste tot het laatste. */
+.steps::before {
+    content: "";
+    position: absolute;
+    top: 28px;
+    left: calc(100% / 6);
+    right: calc(100% / 6);
+    height: 2px;
+    background: repeating-linear-gradient(90deg, var(--green) 0 10px, transparent 10px 18px);
+}
+
+.steps__item {
+    position: relative;
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    gap: 0.75rem;
+    text-align: center;
+}
+
+.steps__item .card__text {
+    margin-top: 0;
+    max-width: 32ch;
+    color: var(--ink-2);
+}
+
+.steps__number {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    margin-bottom: 0.5rem;
+    border-radius: 50%;
+    background: var(--green-fill);
+    color: #fff;
+    font: 900 1.5rem var(--font-display);
+    box-shadow: 0 0 0 8px var(--bg-soft);
+}
+
+/* ---------- Uitgelicht: ouders ---------- */
+.spotlight {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: clamp(2rem, 6vw, 96px);
+}
+
+.spotlight__photo {
+    width: 100%;
+    aspect-ratio: 5 / 4;
+    object-fit: cover;
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+}
+
+.spotlight__text {
+    display: grid;
+    gap: 1rem;
+}
+
+.spotlight__text .section__intro {
+    text-wrap: pretty;
+}
+
+.spotlight__list {
+    display: grid;
+    gap: 0.9rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-card-text);
+}
+
+.spotlight__list li {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+}
+
+.spotlight__list .check--small {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+}
+
+/* ---------- Een kampdag: foto's als tijdlijn ---------- */
+.day {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--card-gap-x);
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.day__item {
+    display: grid;
+    align-content: start;
+    gap: 0.5rem;
+}
+
+.day__photo {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: var(--radius-card);
+    margin-bottom: 1rem;
+    transition: transform 0.4s ease;
+}
+
+.day__item:hover .day__photo {
+    transform: scale(1.02);
+}
+
+/* Tijd + lijn: de lijn loopt door naar het volgende moment (continuïteit). */
+.day__time {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--green-text);
+    font-weight: 600;
+}
+
+.day__time::after {
+    content: "";
+    flex: 1;
+    height: 2px;
+    margin-right: calc(-1 * var(--card-gap-x));
+    background: var(--line-soft);
+}
+
+.day__item:last-child .day__time::after {
+    margin-right: 0;
+    background: linear-gradient(90deg, var(--line-soft), transparent);
+}
+
+.day__item .card__text {
+    margin-top: 0;
+    color: var(--ink-2);
+}
+
+/* ---------- Inschuiven bij scrollen ---------- */
+@media (prefers-reduced-motion: no-preference) {
+    .js-reveal [data-reveal] {
+        opacity: 0;
+        transform: translateY(24px);
+        transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .js-reveal [data-reveal].is-visible {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* ---------- Responsief ---------- */
+@media (max-width: 1100px) {
+    .card-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .card-grid--centered > li {
+        flex-basis: calc((100% - var(--card-gap-x)) / 2);
+    }
+}
+
+@media (max-width: 900px) {
+    .spotlight,
+    .day {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .day__time::after {
+        margin-right: 0;
+    }
+
+    /* Stappen onder elkaar, de lijn loopt dan verticaal langs de bolletjes. */
+    .steps {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2rem;
+    }
+
+    /* Verticaal: elke stap tekent een lijn naar de volgende, zodat ze stopt bij het laatste bolletje. */
+    .steps::before {
+        display: none;
+    }
+
+    .steps__item:not(:last-child)::before {
+        content: "";
+        position: absolute;
+        top: 56px;
+        bottom: -2rem;
+        left: 27px;
+        width: 2px;
+        background: repeating-linear-gradient(180deg, var(--green) 0 10px, transparent 10px 18px);
+    }
+
+    .steps__item {
+        grid-template-columns: 56px 1fr;
+        justify-items: start;
+        column-gap: 1.25rem;
+        row-gap: 0.25rem;
+        text-align: left;
+    }
+
+    .steps__number {
+        grid-row: span 2;
+        margin-bottom: 0;
+    }
+}
+
+@media (max-width: 680px) {
+    .card-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .card-grid--centered > li {
+        flex-basis: 100%;
+    }
+
+    .feature-card {
+        min-height: 0;
+        gap: 1.25rem;
+    }
+
+    .role-card {
+        min-height: 0;
+    }
+
+    .check {
+        width: 44px;
+        height: 44px;
+    }
+
+    .hero__actions .btn {
+        width: 100%;
+    }
+}
