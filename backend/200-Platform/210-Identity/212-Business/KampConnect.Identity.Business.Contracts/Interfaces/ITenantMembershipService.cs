@@ -10,4 +10,10 @@ public interface ITenantMembershipService
     Task<TenantsResult> GetTenantsForUserAsync(Guid userId, CancellationToken ct = default);
 
     Task<TenantsResult> AddTenant(int tenantId, string tenantName, string tenantSlug, CancellationToken ct = default);
+
+    /// <summary>Tenant-id bij een slug (subdomein), of null als die organisatie niet bestaat.</summary>
+    Task<int?> ResolveTenantIdBySlugAsync(string slug, CancellationToken ct = default);
+
+    /// <summary>Slugs van alle gekende organisaties.</summary>
+    Task<List<string>> GetAllTenantSlugsAsync(CancellationToken ct = default);
 }

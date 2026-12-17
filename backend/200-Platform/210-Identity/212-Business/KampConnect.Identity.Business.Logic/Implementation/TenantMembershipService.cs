@@ -112,4 +112,17 @@ public class TenantMembershipService(
         logger.LogInformation("Tenant snapshot added with ID {TenantId}, Name {TenantName}, Slug {TenantSlug}", tenantId, tenantName, tenantSlug);
         return TenantsResult.Success(new List<TenantDto> { new TenantDto { TenantId = tenantId, TenantName = tenantName, TenantSlug = tenantSlug } });
     }
+
+    public async Task<int?> ResolveTenantIdBySlugAsync(string slug, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(slug)) return null;
+        var tenant = await tenantSnapshotRepository.GetBySlugAsync(slug, ct);
+        return tenant?.tenant_id;
+    }
+
+    public async Task<List<string>> GetAllTenantSlugsAsync(CancellationToken ct = default) =>
+        (await tenantSnapshotRepository.GetAllAsync(ct))
+            .Select(t => t.tenant_slug)
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .ToList();
 }

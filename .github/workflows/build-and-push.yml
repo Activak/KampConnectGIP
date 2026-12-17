@@ -106,6 +106,7 @@ jobs:
                 echo "VITE_OIDC_REDIRECT_URI=https://app.$D/signin-oidc"
                 echo "VITE_OIDC_POST_LOGOUT_REDIRECT_URI=https://app.$D/signout-callback-oidc"
                 echo "VITE_API_URL=https://api.$D"
+                echo "VITE_TENANT_SUBDOMAINS=true"
                 echo "EOF" ;;
               gateway)
                 P=$(proj KampConnect.Gateway)

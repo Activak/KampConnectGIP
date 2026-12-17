@@ -51,7 +51,8 @@ build_one() {
                          --build-arg "VITE_OIDC_CLIENT_ID=kampconnect-dashboard" \
                          --build-arg "VITE_OIDC_REDIRECT_URI=https://app.$DOMAIN/signin-oidc" \
                          --build-arg "VITE_OIDC_POST_LOGOUT_REDIRECT_URI=https://app.$DOMAIN/signout-callback-oidc" \
-                         --build-arg "VITE_API_URL=https://api.$DOMAIN" ;;
+                         --build-arg "VITE_API_URL=https://api.$DOMAIN" \
+                         --build-arg "VITE_TENANT_SUBDOMAINS=true" ;;
     user)              build user "$B" --target app --build-arg "PROJECT=$USER_SVC" --build-arg ASSEMBLY=KampConnect.User.Service ;;
     user-migrations) build user-migrations "$B" --target migrations --build-arg "PROJECT=$USER_SVC" \
                          --build-arg "EF_PROJECT=$USER_SVC_DATA" --build-arg "EF_STARTUP=$USER_SVC" ;;

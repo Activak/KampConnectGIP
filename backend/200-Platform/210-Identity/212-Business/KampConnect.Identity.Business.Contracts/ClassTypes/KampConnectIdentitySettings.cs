@@ -61,4 +61,15 @@ public class KampConnectIdentitySettings
     /// aanvaarden (inloggen of registreren) of weigeren.
     /// </summary>
     public string InvitationUrl { get; set; } = "https://kampconnect.be/invitation?token={0}";
+
+    /// <summary>
+    /// Organisaties op hun eigen subdomein: adres van een organisatie, {0} = slug
+    /// (bv. "https://{0}.staging.kampconnect.be"). Leeg = uit. Voor elke organisatie worden dan
+    /// {adres}/signin-oidc en {adres}/signout-callback-oidc als redirect-URI's van
+    /// <see cref="TenantSubdomainClientId"/> geregistreerd.
+    /// </summary>
+    public string? TenantSubdomainUrl { get; set; }
+
+    /// <summary>Client (webapp) die per organisatie-subdomein redirect-URI's krijgt.</summary>
+    public string TenantSubdomainClientId { get; set; } = "kampconnect-dashboard";
 }

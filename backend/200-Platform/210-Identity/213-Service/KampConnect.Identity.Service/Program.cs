@@ -65,6 +65,11 @@ builder.Services.AddIdentityBusiness();  // Business.Logic   → LoginService, U
 
 // Infrastructuur die de businesslaag via een interface gebruikt:
 builder.Services.AddScoped<ISessionRevoker, OpenIddictSessionRevoker>();
+
+// Organisaties op hun eigen subdomein: redirect-URI's per organisatie bij de webapp-client
+// (enkel als Identity:TenantSubdomainUrl ingesteld is).
+builder.Services.AddScoped<TenantRedirectUriRegistrar>();
+builder.Services.AddHostedService<TenantRedirectUriSync>();
 // TODO: buiten Development een echte SMTP-implementatie registreren.
 builder.Services.AddSingleton<IIdentityMailSender, LoggingMailSender>();
 builder.AddKampConnectMessaging(typeof(TenantCreatedConsumer).Assembly); // MassTransit + RabbitMQ
