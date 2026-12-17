@@ -1,5 +1,6 @@
 import { useAuth } from "react-oidc-context";
 import { useMyTenants } from "../hooks/useMyTenants";
+import { urlForTenant } from "../auth/tenantHost";
 
 const ChooseTenantPage = () => {
     const auth = useAuth();
@@ -21,7 +22,9 @@ const ChooseTenantPage = () => {
                     <li key={t.tenantId}>
                         {t.tenantId === activeTenantId 
                             ? <strong> {t.tenantName} Actief </strong> 
-                            : <button onClick={() => auth.signinRedirect({extraQueryParams: {tenant_id: t.tenantId }})}>{t.tenantName}</button>}
+                            : urlForTenant(t.tenantSlug)
+                                ? <a href={urlForTenant(t.tenantSlug)!}>{t.tenantName}</a>
+                                : <button onClick={() => auth.signinRedirect({extraQueryParams: {tenant_id: t.tenantId }})}>{t.tenantName}</button>}
                     </li>
                 ))}
             </ul>

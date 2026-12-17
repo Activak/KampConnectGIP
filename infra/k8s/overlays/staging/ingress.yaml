@@ -42,3 +42,28 @@ spec:
                 name: dashboard
                 port:
                   name: http
+---
+# Organisaties op hun eigen subdomein: activak.staging.kampconnect.be, kazoo.staging.kampconnect.be, …
+# → de webapp, die de organisatie uit het adres haalt. Aparte Ingress met lage prioriteit, zodat
+# auth./api./app. hierboven altijd voorgaan (Traefik sorteert anders op lengte van de regel).
+# De tunnelroute *.staging.kampconnect.be en het wildcard-certificaat bestaan al in Cloudflare.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kampconnect-tenants
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.priority: "1"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: "*.staging.kampconnect.be"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dashboard
+                port:
+                  name: http

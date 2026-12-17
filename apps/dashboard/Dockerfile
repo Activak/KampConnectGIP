@@ -18,6 +18,8 @@ ARG VITE_OIDC_CLIENT_ID=kampconnect-dashboard
 ARG VITE_OIDC_REDIRECT_URI
 ARG VITE_OIDC_POST_LOGOUT_REDIRECT_URI
 ARG VITE_API_URL
+# "true" = organisaties op hun eigen subdomein (zie .env.example)
+ARG VITE_TENANT_SUBDOMAINS=false
 # Lokale .env-bestanden niet gebruiken: enkel de build-args tellen.
 RUN rm -f .env .env.* && npm run build
 
