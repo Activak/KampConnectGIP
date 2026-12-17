@@ -1,10 +1,9 @@
-using System.ComponentModel;
 using KampConnect.User.Business.Contracts.ClassTypes.Results;
 using KampConnect.User.Business.Contracts.Interfaces;
 using KampConnect.User.Business.Contracts.Requests;
 using KampConnect.User.Business.Logic.Mapping;
+using KampConnect.User.Data.Entity.User;
 using KampConnect.User.Data.Interface.Repository;
-using MassTransit;
 using Microsoft.Extensions.Logging;
 
 
@@ -12,7 +11,7 @@ namespace KampConnect.User.Business.Logic.Implementation;
 
 using User = KampConnect.User.Data.Entity.User.User;
 
-public class UserService(IUserRepository userRepository, ILogger<UserService> logger, IPublishEndpoint publishEndpoint) : IUserService
+public class UserService(IUserRepository userRepository, ILogger<UserService> logger) : IUserService
 {
     #region CreateUserAsync
     public async Task<UserResult> CreateUserAsync(Guid authUserId, UserCreate request, CancellationToken ct = default)
@@ -38,6 +37,7 @@ public class UserService(IUserRepository userRepository, ILogger<UserService> lo
             last_name = request.LastName,
             birth_date = birthDate,
             preferred_language = request.PreferredLanguage,
+            status = UserStatus.active,
             created_at = now,
             updated_at = now
         };

@@ -8,7 +8,7 @@ namespace KampConnect.User.Service.Controllers;
 
 [ApiController]
 [Route("api/address")]
-public class AddressController(IAddressService addressService, IUserService userService) : ControllerBase
+public class AddressController(IAddressService addressService) : ControllerBase
 {
 
     #region GetAddressesByUserId
