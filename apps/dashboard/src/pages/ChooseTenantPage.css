@@ -1,0 +1,145 @@
+/* Organisatiekiezer: zelfde stijl als het loginscherm van Identity (gecentreerde kaart). */
+.choose-tenant {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    box-sizing: border-box;
+    font-size: 1rem;
+}
+
+.choose-tenant .card {
+    width: 100%;
+    max-width: 400px;
+    box-sizing: border-box;
+    padding: 32px 28px;
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 2px 6px rgba(47, 122, 92, .18), 0 6px 18px rgba(39, 99, 75, .22);
+}
+
+.choose-tenant .logo {
+    display: block;
+    height: 52px;
+    margin: 0 auto 20px;
+}
+
+.choose-tenant h1 {
+    font-size: 1.625rem;
+    line-height: 1.1;
+    text-align: center;
+    margin-bottom: 4px;
+}
+
+.choose-tenant .sub {
+    color: var(--ink-2);
+    text-align: center;
+    font-size: 0.875rem;
+    margin: 0 0 24px;
+}
+
+.choose-tenant .alert {
+    background: var(--accent-rose-soft);
+    color: var(--accent-rose-700);
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    font-size: 0.875rem;
+}
+
+.tenant-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* Eén organisatie: link (subdomein) of knop (opnieuw inloggen met tenant_id) zien er hetzelfde uit. */
+.tenant-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 14px;
+    border: 1.5px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+}
+
+.tenant-option:hover {
+    border-color: var(--brand-500);
+    background: var(--brand-50);
+}
+
+.tenant-option:focus-visible {
+    outline: none;
+    border-color: var(--brand-500);
+    box-shadow: 0 0 0 3px var(--brand-100);
+}
+
+.tenant-option.is-active {
+    cursor: default;
+    border-color: var(--brand-300);
+    background: var(--brand-50);
+}
+
+/* Plaats voor het logo van de organisatie; voorlopig de beginletter. */
+.tenant-avatar {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-xs);
+    background: var(--brand-100);
+    color: var(--brand-700);
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: 1.125rem;
+}
+
+.tenant-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.tenant-name {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tenant-slug {
+    color: var(--ink-3);
+    font-size: 0.8125rem;
+}
+
+.tenant-chevron {
+    flex-shrink: 0;
+    color: var(--ink-3);
+}
+
+.tenant-option:hover .tenant-chevron {
+    color: var(--brand-600);
+}
+
+.tenant-badge {
+    flex-shrink: 0;
+    padding: 2px 10px;
+    border-radius: var(--radius-full);
+    background: var(--brand-500);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
