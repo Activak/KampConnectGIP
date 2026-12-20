@@ -1,0 +1,71 @@
+/* "W-Camps" uit Figma */
+.camps-filters {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    flex-wrap: wrap;
+}
+
+.camps-filters-space {
+    width: 10px;
+    height: 10px;
+}
+
+.camps-list {
+    border-radius: var(--radius-lg);
+}
+
+.camp-row {
+    display: flex;
+    text-decoration: none;
+    color: inherit;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 24px;
+}
+.camp-row:hover {
+    background: var(--surface-2);
+}
+
+.camp-row:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 3px var(--brand-100);
+}
+
+.camp-row-icon {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    background: var(--brand-50);
+}
+
+.camp-row-text {
+    flex: 1 0 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.camp-row-name {
+    font-weight: 600;
+    font-size: 1rem;
+    line-height: 1.35;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.camp-row-meta {
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

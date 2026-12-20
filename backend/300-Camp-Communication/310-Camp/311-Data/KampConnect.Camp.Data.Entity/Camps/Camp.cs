@@ -1,11 +1,10 @@
-using System;
-using System.Collections.Generic;
-using System.Text;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using KampConnect.Shared.Logging.Config.Tools;
-using System.Runtime.CompilerServices;
-using System.Data.Common;
+using KampConnect.Camp.Data.Entity.Activities;
+using KampConnect.Camp.Data.Entity.Groups;
+using KampConnect.Camp.Data.Entity.Participants;
+using KampConnect.Camp.Data.Entity.Staff;
 
 namespace KampConnect.Camp.Data.Entity.Camps;
 
@@ -17,7 +16,7 @@ public class Camp
     public Guid camp_id { get; set; }
 
     [Required]
-    public Guid tenant_id { get; set; }
+    public int tenant_id { get; set; }
 
     [Required]
     public string name { get; set; } = string.Empty;
@@ -27,10 +26,10 @@ public class Camp
     public string? location { get; set; }
 
     [Required]
-    public DateTime start_date { get; set; }
+    public DateOnly start_date { get; set; }
 
     [Required]
-    public DateTime end_date { get; set; }
+    public DateOnly end_date { get; set; }
 
     public int? age_min { get; set; }
 
@@ -51,7 +50,15 @@ public class Camp
     #endregion
 
     #region Navigation Properties
+    public ICollection<CampStatusHistory> StatusHistory { get; set; } = new List<CampStatusHistory>();
 
+    public ICollection<Group> Groups { get; set; } = new List<Group>();
+
+    public ICollection<Participant> Participants { get; set; } = new List<Participant>();
+
+    public ICollection<StaffAssignment> StaffAssignments { get; set; } = new List<StaffAssignment>();
+
+    public ICollection<Activity> Activities { get; set; } = new List<Activity>();
     #endregion
 
     #region ToString

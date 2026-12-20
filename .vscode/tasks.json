@@ -90,6 +90,14 @@
       "problemMatcher": []
     },
     {
+      "label": "web: dev",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": { "cwd": "${workspaceFolder}/apps/web" },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
       "label": "dashboard: build",
       "type": "shell",
       "command": "npm run build",
@@ -104,8 +112,8 @@
       "problemMatcher": []
     },
     {
-      "label": "dev: backend + dashboard",
-      "dependsOn": ["backend: run AppHost (Aspire)", "dashboard: dev"],
+      "label": "dev: backend + dashboard + web",
+      "dependsOn": ["backend: run AppHost (Aspire)", "dashboard: dev", "web: dev"],
       "dependsOrder": "parallel",
       "problemMatcher": []
     }

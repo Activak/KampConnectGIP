@@ -1,0 +1,81 @@
+/* "dialoog" en "scrim" uit W-Camp-Publish */
+.dialog-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: #1c241f73;
+}
+
+.dialog {
+    display: flex;
+    flex-direction: column;
+    width: 560px;
+    max-width: 100%;
+    overflow: hidden;
+    border-radius: 24px;
+    background: var(--surface);
+}
+
+.dialog-head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 28px 28px 18px;
+}
+
+.dialog-head h2 {
+    font-size: 1.875rem;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+}
+
+.dialog-head p {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+}
+
+.dialog-items {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: var(--surface-2);
+}
+
+.dialog-items li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 28px;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--ink);
+}
+
+.dialog-items li + li {
+    border-top: 1px solid var(--line);
+}
+
+.dialog-items li.is-muted {
+    color: var(--ink-2);
+}
+
+.dialog-items img {
+    flex-shrink: 0;
+}
+
+.dialog-error {
+    margin: 18px 28px 0;
+}
+
+.dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 18px 28px 22px;
+}

@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { useAuth } from "react-oidc-context";
 import { ChevronRight } from "lucide-react";
-import { useMyTenants } from "../hooks/useMyTenants";
-import { urlForTenant } from "../auth/tenantHost";
-import type { Tenant } from "../api/types";
+import { useMyTenants } from "../../hooks/useMyTenants";
+import { urlForTenant } from "../../auth/tenantHost";
+import type { Tenant } from "../../api/types";
 import "./ChooseTenantPage.css";
 
 /** Kaart in de stijl van het loginscherm, met logo, titel en ondertitel. */

@@ -38,6 +38,8 @@ TENANT_DATA=200-Platform/220-Tenant/221-Data/KampConnect.Tenant.Data.Context/Kam
 GATEWAY=100-Gateway/KampConnect.Gateway/KampConnect.Gateway.csproj
 USER_SVC="200-Platform/230-User/233-Service/KampConnect.User.Service/KampConnect.User.Service.csproj"
 USER_SVC_DATA="200-Platform/230-User/231-Data/KampConnect.User.Data.Context/KampConnect.User.Data.Context.csproj"
+CAMP=300-Camp-Communication/310-Camp/313-Service/KampConnect.Camp.Service/KampConnect.Camp.Service.csproj
+CAMP_DATA=300-Camp-Communication/310-Camp/311-Data/KampConnect.Camp.Data.Context/KampConnect.Camp.Data.Context.csproj
 
 build_one() {
   case "$1" in
@@ -59,12 +61,15 @@ build_one() {
     user)              build user "$B" --target app --build-arg "PROJECT=$USER_SVC" --build-arg ASSEMBLY=KampConnect.User.Service ;;
     user-migrations) build user-migrations "$B" --target migrations --build-arg "PROJECT=$USER_SVC" \
                          --build-arg "EF_PROJECT=$USER_SVC_DATA" --build-arg "EF_STARTUP=$USER_SVC" ;;
+    camp)              build camp "$B" --target app --build-arg PROJECT=$CAMP --build-arg ASSEMBLY=KampConnect.Camp.Service ;;
+    camp-migrations)   build camp-migrations "$B" --target migrations --build-arg PROJECT=$CAMP \
+                         --build-arg EF_PROJECT=$CAMP_DATA --build-arg EF_STARTUP=$CAMP ;;
     *) echo "Onbekend image: $1" >&2; exit 1 ;;
   esac
 }
 
 TARGETS=("$@")
-[[ ${#TARGETS[@]} -eq 0 ]] && TARGETS=(identity identity-setup tenant tenant-migrations gateway dashboard web user user-migrations)
+[[ ${#TARGETS[@]} -eq 0 ]] && TARGETS=(identity identity-setup tenant tenant-migrations gateway dashboard web user user-migrations camp camp-migrations)
 for t in "${TARGETS[@]}"; do build_one "$t"; done
 
 echo "✔ Klaar: ${TARGETS[*]} ($SHA)"

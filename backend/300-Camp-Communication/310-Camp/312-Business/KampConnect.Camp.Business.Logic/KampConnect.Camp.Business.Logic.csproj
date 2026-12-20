@@ -1,8 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="MassTransit.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\KampConnect.Camp.Business.Contracts\KampConnect.Camp.Business.Contracts.csproj" />
     <ProjectReference Include="..\..\311-Data\KampConnect.Camp.Data.Interface\KampConnect.Camp.Data.Interface.csproj" />
     <ProjectReference Include="..\..\311-Data\KampConnect.Camp.Data.Entity\KampConnect.Camp.Data.Entity.csproj" />
     <ProjectReference Include="..\..\..\..\000-Shared\KampConnect.Shared.Contracts\KampConnect.Shared.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\..\000-Shared\KampConnect.Shared.Messaging.Contracts\KampConnect.Shared.Messaging.Contracts.csproj" />
   </ItemGroup>
 </Project>

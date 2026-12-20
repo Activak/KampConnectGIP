@@ -1,6 +1,6 @@
 import { useAuth } from "react-oidc-context";
-import { useMyTenants } from "../hooks/useMyTenants";
-import { getActiveTenantId } from "../auth/tenant";
+import { useMyTenants } from "../../hooks/useMyTenants";
+import { getActiveTenantId } from "../../auth/tenant";
 
 const TenantsPage = () => {
     const auth = useAuth();

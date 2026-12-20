@@ -1,0 +1,22 @@
+/* Statusbadge */
+.camp-status {
+    flex-shrink: 0;
+    padding: 5px 13px 5px 11px;
+    border-radius: var(--radius-full);
+    font-weight: 500;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    white-space: nowrap;
+    background: var(--bg-2);
+    color: var(--ink-2);
+}
+
+.camp-status-published {
+    background: var(--accent-sky-soft);
+    color: var(--ink);
+}
+
+.camp-status-active {
+    background: var(--brand-50);
+    color: var(--brand-700);
+}

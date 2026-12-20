@@ -6,5 +6,7 @@ public enum CampStatus
 
     active = 1,
 
-    passed = 2
+    passed = 2,
+
+    archived = 3
 }

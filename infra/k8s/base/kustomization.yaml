@@ -24,3 +24,5 @@ resources:
   - web.yaml
   - user-migrations-job.yaml
   - user.yaml
+  - camp-migrations-job.yaml
+  - camp.yaml

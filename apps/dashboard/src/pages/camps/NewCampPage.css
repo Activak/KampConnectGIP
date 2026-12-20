@@ -1,0 +1,312 @@
+/* Wizard "Nieuw kamp" (W-Camp-New, W-Camp-Groups, W-Camp-Import, W-Camp-Review) */
+
+/* ---------- Stappen ---------- */
+.wizard-steps {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    flex-wrap: wrap;
+}
+
+.wizard-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-full);
+    background: var(--surface);
+    color: var(--ink-2);
+    font: inherit;
+    line-height: 1.4;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.wizard-step:disabled {
+    cursor: default;
+}
+
+.wizard-step:hover:enabled:not(.is-current) {
+    border-color: var(--line-2);
+    color: var(--ink);
+}
+
+.wizard-step.is-current {
+    border-color: var(--brand-600);
+    background: var(--brand-600);
+    color: var(--surface);
+}
+
+.wizard-step-number {
+    font-weight: 500;
+    font-size: 0.75rem;
+}
+
+.wizard-step.is-current .wizard-step-number {
+    color: var(--brand-100);
+}
+
+.wizard-step-label {
+    font-weight: 600;
+    font-size: 0.875rem;
+}
+
+/* ---------- Stap 1: details ---------- */
+.wizard-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.camp-form {
+    gap: 20px;
+    padding: 28px;
+}
+
+.camp-form-dates {
+    display: flex;
+    gap: 16px;
+}
+
+/* ---------- Stap 2: groepen ---------- */
+.group-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 24px;
+}
+
+.group-color {
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+    border-radius: var(--radius-full);
+}
+
+.group-text {
+    flex: 1 0 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.group-name {
+    font-weight: 600;
+    font-size: 1rem;
+    line-height: 1.35;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.group-ages {
+    font-weight: 500;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+}
+
+.group-count {
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+    white-space: nowrap;
+}
+
+.group-add {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 16px 24px;
+    border: none;
+    background: transparent;
+    color: var(--brand-600);
+    font: inherit;
+    font-weight: 600;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+}
+
+.group-add:hover:enabled {
+    background: var(--brand-50);
+}
+
+.group-add:disabled {
+    cursor: default;
+    opacity: .55;
+}
+
+.group-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 24px;
+    background: var(--surface-2);
+}
+
+.group-editor-fields {
+    display: flex;
+    gap: 12px;
+}
+
+.group-editor-fields > .field:first-child {
+    flex: 1 1 auto;
+}
+
+/* Specifieker dan .field (components.css kan later geladen worden) */
+.group-editor-fields > .group-editor-age {
+    width: 140px;
+    flex-shrink: 0;
+}
+
+.group-editor-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.group-editor-space {
+    flex: 1;
+}
+
+.btn.group-remove {
+    color: var(--accent-rose-700);
+}
+
+/* ---------- Stap 3: deelnemers ---------- */
+.import-card {
+    gap: 20px;
+    padding: 28px;
+}
+
+.import-head {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.import-head h2 {
+    font-size: 1.3125rem;
+    line-height: 1.1;
+    color: var(--ink);
+}
+
+.import-head p {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+}
+
+.dropzone {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 40px 0;
+    border: 1px dashed var(--line-2);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    cursor: not-allowed;
+}
+
+/* Uitgeschakeld: inhoud gedimd, badge blijft leesbaar */
+.dropzone > :not(.soon-badge) {
+    opacity: .55;
+}
+
+.dropzone-title {
+    margin: 0;
+    font-weight: 600;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--ink);
+}
+
+.dropzone-sub {
+    margin: 0;
+    font-weight: 500;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+}
+
+.dropzone-template {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 10px;
+    font-weight: 600;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--brand-600);
+}
+
+.soon-badge {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    padding: 5px 13px 5px 11px;
+    border-radius: var(--radius-full);
+    background: var(--accent-amber-soft);
+    color: var(--ink);
+    font-weight: 500;
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
+.import-or {
+    margin: 0;
+    text-align: center;
+    font-weight: 500;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+}
+
+.import-manual {
+    width: 100%;
+}
+
+/* ---------- Stap 4: controleren ---------- */
+/* Figma: 18px tussen kop, scheidingslijnen en regels */
+.card.review-card {
+    gap: 18px;
+}
+
+.card-head.review-head {
+    padding: 24px 28px 18px;
+}
+
+.review-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 28px;
+}
+
+.review-label {
+    width: 220px;
+    flex-shrink: 0;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+}
+
+.review-value {
+    flex: 1 0 0;
+    min-width: 0;
+    font-weight: 600;
+    font-size: 1rem;
+    line-height: 1.35;
+    color: var(--ink);
+}

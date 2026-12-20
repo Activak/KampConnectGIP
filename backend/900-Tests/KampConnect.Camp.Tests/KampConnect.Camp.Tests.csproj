@@ -15,5 +15,6 @@
     <ProjectReference Include="..\..\300-Camp-Communication\310-Camp\312-Business\KampConnect.Camp.Business.Logic\KampConnect.Camp.Business.Logic.csproj" />
     <ProjectReference Include="..\..\300-Camp-Communication\310-Camp\312-Business\KampConnect.Camp.Business.Contracts\KampConnect.Camp.Business.Contracts.csproj" />
     <ProjectReference Include="..\..\300-Camp-Communication\310-Camp\311-Data\KampConnect.Camp.Data.Entity\KampConnect.Camp.Data.Entity.csproj" />
+    <ProjectReference Include="..\..\300-Camp-Communication\310-Camp\311-Data\KampConnect.Camp.Data.Interface\KampConnect.Camp.Data.Interface.csproj" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,224 @@
+/* "W-Camp-Detail" en "W-Camp-Closed" uit Figma */
+
+/* ---------- Banner (afgelopen) ---------- */
+.detail-banner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px;
+    border-radius: 18px;
+    background: var(--bg-2);
+}
+
+.detail-banner > img {
+    flex-shrink: 0;
+}
+
+.detail-banner-text {
+    flex: 1 0 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    line-height: 1.4;
+}
+
+.detail-banner-title {
+    margin: 0;
+    font-weight: 600;
+    font-size: 0.875rem;
+    color: var(--ink);
+}
+
+.detail-banner-sub {
+    margin: 0;
+    font-weight: 500;
+    font-size: 0.75rem;
+    color: var(--ink-2);
+}
+
+/* ---------- Kampkop ---------- */
+.card.detail-head {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    padding: 22px 24px;
+}
+
+.detail-head-icon {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 16px;
+    background: var(--brand-50);
+}
+
+.detail-head-text {
+    flex: 1 0 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.detail-head-text h2 {
+    font-size: 1.875rem;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.detail-head-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+    white-space: nowrap;
+}
+
+/* ---------- Kolommen ---------- */
+.detail-columns {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+    width: 100%;
+}
+
+.card.detail-groups {
+    flex: 1 0 0;
+    min-width: 0;
+}
+
+.card.detail-tasks {
+    width: 360px;
+    flex-shrink: 0;
+}
+
+.detail-panel-head {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 22px 24px 16px;
+}
+
+.detail-panel-head h2 {
+    font-size: 1.3125rem;
+    line-height: 1.1;
+    color: var(--ink);
+}
+
+.detail-panel-head p {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+}
+
+/* Groep */
+.detail-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 24px;
+}
+
+.group-dot {
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+    border-radius: var(--radius-full);
+}
+
+.detail-group-text {
+    flex: 1 0 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.detail-group-name {
+    font-weight: 600;
+    font-size: 1rem;
+    line-height: 1.35;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.detail-group-ages {
+    font-weight: 500;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+}
+
+.detail-group-count {
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+    white-space: nowrap;
+}
+
+/* Taken */
+.detail-tasks ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.detail-tasks li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 24px;
+    border-top: 1px solid var(--line);
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--ink);
+}
+
+.detail-tasks li.is-done {
+    color: var(--ink-2);
+}
+
+/* Even groot als het lege vakje, zodat de tekst niet verspringt */
+.task-check {
+    flex-shrink: 0;
+}
+
+.task-box {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    box-sizing: border-box;
+    border: 2px solid var(--line-2);
+    border-radius: 6px;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* Niet gevonden */
+.card.detail-missing {
+    align-items: flex-start;
+    padding-bottom: 24px;
+}
+
+.card.detail-missing .btn {
+    margin-left: 24px;
+}

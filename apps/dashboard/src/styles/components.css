@@ -1,0 +1,223 @@
+/* Gedeelde bouwstenen uit de Figma-componenten (Button, Tab/Pill, Text input, kaart). */
+
+/* ---------- Button ---------- */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 18px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-full);
+    font: inherit;
+    font-weight: 600;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+}
+
+.btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--brand-100);
+}
+
+.btn:disabled {
+    cursor: not-allowed;
+    opacity: .55;
+}
+
+/* Primary (sh-brand) */
+.btn-primary {
+    background: var(--brand-600);
+    color: #fff;
+    box-shadow: 0 6px 18px 0 #27634b38, 0 2px 6px 0 #2f7a5c2e;
+}
+
+.btn-primary:hover:enabled {
+    background: var(--brand-700);
+}
+
+/* Ghost */
+.btn-ghost {
+    border-color: var(--line-2);
+    background: transparent;
+    color: var(--ink-2);
+}
+
+.btn-ghost:hover:enabled {
+    background: var(--bg-2);
+    color: var(--ink);
+}
+
+/* Soft (brand-50) */
+.btn-soft {
+    background: var(--brand-50);
+    color: var(--brand-700);
+}
+
+.btn-soft:hover:enabled {
+    background: var(--brand-100);
+}
+
+/* Small ghost ("Bewerken") */
+.btn-sm {
+    padding: 8px 13px;
+    font-size: 0.8125rem;
+}
+
+/* ---------- Tab/Pill ---------- */
+.pill {
+    padding: 14px 16px;
+    border: none;
+    border-radius: var(--radius-full);
+    background: var(--bg-2);
+    color: var(--ink-2);
+    font: inherit;
+    font-weight: 600;
+    font-size: 0.8125rem;
+    line-height: normal;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.pill:hover {
+    color: var(--ink);
+}
+
+.pill.is-active {
+    background: var(--brand-600);
+    color: var(--surface);
+}
+
+/* ---------- Kaart ---------- */
+.card {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+}
+
+.card-divider {
+    height: 1px;
+    width: 100%;
+    flex-shrink: 0;
+    background: var(--line);
+}
+
+.card-head {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 24px 24px 18px;
+}
+
+.card-head h2 {
+    font-size: 1.3125rem;
+    line-height: 1.1;
+    color: var(--ink);
+}
+
+.card-head p {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+}
+
+/* ---------- Formulier ---------- */
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+}
+
+.field > label {
+    font-weight: 600;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--ink);
+}
+
+.text-input {
+    width: 100%;
+    height: 48px;
+    box-sizing: border-box;
+    padding: 12px 16px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.875rem;
+    line-height: 1.4;
+}
+
+.text-input::placeholder {
+    color: var(--ink-2);
+}
+
+.text-input:focus {
+    outline: none;
+    border-color: var(--brand-500);
+    box-shadow: 0 0 0 3px var(--brand-100);
+}
+
+.text-input[aria-invalid="true"] {
+    border-color: var(--accent-rose);
+}
+
+textarea.text-input {
+    height: 96px;
+    padding: 14px 16px;
+    border-radius: var(--radius-sm);
+    resize: vertical;
+}
+
+.field-hint {
+    margin: 0;
+    font-weight: 500;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+}
+
+.field-error {
+    margin: 0;
+    font-weight: 500;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--accent-rose-700);
+}
+
+.alert {
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--accent-rose-soft);
+    color: var(--accent-rose-700);
+    font-size: 0.875rem;
+}
+
+/* Knoppen onderaan een stap of formulier, rechts uitgelijnd */
+.actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    width: 100%;
+}
+
+/* Lege of ladende kaart */
+.empty-state {
+    margin: 0;
+    padding: 24px;
+    color: var(--ink-2);
+}

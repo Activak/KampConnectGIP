@@ -1,3 +1,4 @@
+/* Layout van de organisatie-webapp volgens Figma (Kamp Connect – WEB ORG ADMIN). */
 .app {
     display: flex;
     min-height: 100vh;
@@ -5,18 +6,28 @@
 
     background: var(--bg, #F6F8F5);
 }
+
+/* ---------- Sidebar ---------- */
 .sidebar {
+    position: sticky;
+    top: 0;
     display: flex;
-    width: 200px;
+    width: 280px;
+    height: 100vh;
     padding: 22px 20px;
+    box-sizing: border-box;
     flex-direction: column;
     align-items: flex-start;
     gap: 22px;
     flex-shrink: 0;
-    align-self: stretch;
 
     border-right: 1px solid var(--line);
     background: var(--surface);
+}
+
+.sidebar-logo {
+    height: 50px;
+    width: auto;
 }
 
 .sidebar nav {
@@ -26,86 +37,207 @@
 .sidebar nav ul {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-}
-
-.sidebar nav a {
-    display: flex;
-    text-decoration: none;
-    padding: 10px 12px;
-    align-items: center;
-    gap: 10px;
-
-    color: var(--ink-2);
-    border-radius: var(--radius-sm);   
-}
-
-.sidebar nav a:hover {
-    background: var(--brand-50);
-    color: var(--brand-600);
-}
-
-
-.sidebar nav a.active {
-    background: var(--brand-50);
-    font-weight: bold;
-    color: var(--brand-700);
-}
-
-.sidebar img {
-    height: 50px;
-    width: auto;
-}
-
-.sidebar ul {
+    gap: 4px;
     list-style: none;
     padding: 0;
     margin: 0;
 }
 
-.signout-button {
+.sidebar nav a {
     display: flex;
-    padding: 10px 12px;
-    margin-top: auto;
-    border: none;
+    height: 44px;
+    box-sizing: border-box;
+    padding: 10px 14px;
+    align-items: center;
+    gap: 12px;
+    text-decoration: none;
+
+    font-weight: 500;
+    font-size: 0.875rem;
+    color: var(--ink-2);
+    border-radius: var(--radius-sm);
+}
+
+.sidebar nav a:hover {
+    background: var(--bg);
+}
+
+.sidebar nav a.active {
+    background: var(--brand-50);
+    font-weight: 600;
+    color: var(--brand-700);
+}
+
+.sidebar-spacer {
+    flex: 1 0 0;
+}
+
+/* Gebruiker onderaan, met rolbadge */
+.sidebar-user {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    width: 100%;
+}
+
+.sidebar-user-row {
+    display: flex;
     align-items: center;
     gap: 10px;
-    border-radius: var(--radius-sm);
-    background: var(--bg);
+    width: 100%;
+}
+
+.sidebar-user-avatar {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 40px;
+    background: var(--brand-600);
+    color: var(--surface);
+    font-weight: 700;
+    font-size: 1.0625rem;
+}
+
+.sidebar-user-name {
+    flex: 1 0 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    line-height: 1.4;
+}
+
+.sidebar-user-fullname {
+    font-weight: 600;
+    font-size: 0.875rem;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sidebar-user-email {
+    font-weight: 500;
+    font-size: 0.75rem;
     color: var(--ink-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Uitloggen staat niet in Figma: klein en rustig naast de naam. */
+.signout-button {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-full);
+    background: transparent;
+    color: var(--ink-3);
     cursor: pointer;
-    font: inherit;
 }
 
 .signout-button:hover {
-    background: var(--brand-600);
-    color: var(--brand-50);
+    background: var(--bg-2);
+    color: var(--ink);
 }
 
+.role-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px 6px 10px;
+    border-radius: var(--radius-full);
+    background: var(--bg-2);
+    color: var(--ink-2);
+    font-weight: 600;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+/* ---------- Org-switch row ---------- */
 .tenant-switcher {
+    position: relative;
+    display: flex;
     width: 100%;
-}
-
-.tenant-switcher select {
-    width: 100%;
+    height: 60px;
     box-sizing: border-box;
     padding: 10px 12px;
-    font: inherit;
-    border: 0px;
-    color: var(--ink);
-    cursor: pointer;
-}
-
-.tenant-select-field {
-    display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 12px;
+
     border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     background: var(--surface);
-    padding: 10px 12px;
 }
 
+.tenant-switcher:hover:has(select:enabled) {
+    border-color: var(--line-2);
+}
+
+.tenant-switcher-avatar {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-sm);
+    background: var(--brand-50);
+    color: var(--brand-600);
+    font-weight: 700;
+    font-size: 0.75rem;
+}
+
+.tenant-switcher-info {
+    flex: 1 0 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.tenant-switcher-name {
+    font-weight: 600;
+    font-size: 0.875rem;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tenant-switcher-sub {
+    font-weight: 500;
+    font-size: 0.75rem;
+    color: var(--ink-2);
+}
+
+/* De echte select ligt onzichtbaar over de hele rij */
+.tenant-switcher select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    cursor: pointer;
+    font: inherit;
+}
+
+.tenant-switcher select:disabled {
+    cursor: default;
+}
+
+.tenant-switcher:has(select:focus-visible) {
+    border-color: var(--brand-500);
+    box-shadow: 0 0 0 3px var(--brand-100);
+}
+
+/* ---------- Hoofdgedeelte ---------- */
 .main-area {
     display: flex;
     min-width: 0;
@@ -116,24 +248,112 @@
     flex: 1 0 0;
     align-self: stretch;
 }
+
 .topbar {
     display: flex;
     height: 72px;
+    box-sizing: border-box;
     padding: 16px 24px;
     align-items: center;
     gap: 24px;
     align-self: stretch;
 
     border: 1px solid var(--line);
-    border-radius: var(--radius-md);
     background: var(--surface);
 }
-.content {
-    flex-direction: column;
-    align-self: stretch;
-    padding: 30px;
 
-    border-radius: var(--radius-md);
-    border: 1px solid var(--line);
-    background: var(--surface);
+.topbar-title {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.topbar-title h1 {
+    font-size: 1.3125rem;
+    line-height: 1.1;
+    color: var(--ink);
+}
+
+.topbar-title p {
+    margin: 0;
+    font-weight: 500;
+    font-size: 0.75rem;
+    color: var(--ink-2);
+}
+
+.topbar-search {
+    display: flex;
+    flex: 1 0 0;
+    min-width: 0;
+    height: 40px;
+    box-sizing: border-box;
+    padding: 10px 14px;
+    align-items: center;
+    gap: 10px;
+    border-radius: var(--radius-full);
+    background: var(--bg-2);
+}
+
+.topbar-search input {
+    flex: 1 0 0;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    font: inherit;
+    font-size: 0.875rem;
+    color: var(--ink);
+    outline: none;
+}
+
+.topbar-search input::placeholder {
+    color: var(--ink-2);
+}
+
+.topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.topbar-lang {
+    padding: 8px 12px;
+    border-radius: var(--radius-full);
+    background: var(--bg-2);
+    color: var(--ink-2);
+    font-weight: 600;
+    font-size: 0.75rem;
+}
+
+.topbar-bell {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-full);
+    background: var(--bg-2);
+    cursor: pointer;
+}
+
+.topbar-bell > img:first-child {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+}
+
+.topbar-bell-dot {
+    position: absolute;
+    left: 24px;
+    top: 8px;
+}
+
+.content {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    align-self: stretch;
+    min-width: 0;
 }

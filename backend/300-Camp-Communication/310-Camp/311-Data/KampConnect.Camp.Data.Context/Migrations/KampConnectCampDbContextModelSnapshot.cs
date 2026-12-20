@@ -22,6 +22,47 @@ namespace KampConnect.Camp.Data.Context.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Activities.Activity", b =>
+                {
+                    b.Property<Guid>("activity_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("camp_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("created_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("description")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ends_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("group_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("starts_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<DateTime?>("updated_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("activity_id");
+
+                    b.HasIndex("group_id");
+
+                    b.HasIndex("camp_id", "starts_at");
+
+                    b.ToTable("cmp_activity", "camp");
+                });
+
             modelBuilder.Entity("KampConnect.Camp.Data.Entity.Camps.Camp", b =>
                 {
                     b.Property<Guid>("camp_id")
@@ -40,37 +81,388 @@ namespace KampConnect.Camp.Data.Context.Migrations
                     b.Property<string>("description")
                         .HasColumnType("text");
 
-                    b.Property<DateTime>("end_date")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<DateOnly>("end_date")
+                        .HasColumnType("date");
 
                     b.Property<bool>("is_published")
                         .HasColumnType("boolean");
 
                     b.Property<string>("location")
-                        .HasColumnType("text");
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<string>("name")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
 
-                    b.Property<DateTime>("published_at")
+                    b.Property<DateTime?>("published_at")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime>("start_date")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<DateOnly>("start_date")
+                        .HasColumnType("date");
 
-                    b.Property<int>("status")
+                    b.Property<string>("status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int>("tenant_id")
                         .HasColumnType("integer");
-
-                    b.Property<Guid>("tenant_id")
-                        .HasColumnType("uuid");
 
                     b.Property<DateTime?>("updated_at")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("camp_id");
 
+                    b.HasIndex("tenant_id", "start_date");
+
                     b.ToTable("cmp_camp", "camp");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Camps.CampStatusHistory", b =>
+                {
+                    b.Property<Guid>("camp_status_history_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("camp_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("changed_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("from_status")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("to_status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("camp_status_history_id");
+
+                    b.HasIndex("camp_id");
+
+                    b.ToTable("cmp_camp_status_history", "camp");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Groups.Group", b =>
+                {
+                    b.Property<Guid>("group_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("age_max")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("age_min")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("camp_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("created_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("updated_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("group_id");
+
+                    b.HasIndex("camp_id");
+
+                    b.ToTable("cmp_group", "camp");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Messaging.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("outbox_message_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("correlation_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("event_name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("occurred_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime?>("published_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("outbox_message_id");
+
+                    b.HasIndex("occurred_at")
+                        .HasFilter("published_at IS NULL");
+
+                    b.ToTable("cmp_outbox_message", "camp");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Messaging.ProcessedEvent", b =>
+                {
+                    b.Property<Guid>("event_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("event_name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("processed_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("event_id");
+
+                    b.ToTable("cmp_processed_event", "camp");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Participants.Participant", b =>
+                {
+                    b.Property<Guid>("participant_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("camp_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("child_user_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("group_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("is_active")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("joined_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("left_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("participant_id");
+
+                    b.HasIndex("group_id");
+
+                    b.HasIndex("camp_id", "child_user_id")
+                        .IsUnique()
+                        .HasFilter("is_active");
+
+                    b.ToTable("cmp_participant", "camp");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Participants.ParticipantGuardianScope", b =>
+                {
+                    b.Property<Guid>("participant_guardian_scope_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("guardian_user_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("in_scope_since")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("in_scope_until")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("is_active")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("participant_id")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("participant_guardian_scope_id");
+
+                    b.HasIndex("participant_id");
+
+                    b.HasIndex("guardian_user_id", "is_active");
+
+                    b.ToTable("cmp_participant_guardian_scope", "camp");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Snapshots.UserSnapshot", b =>
+                {
+                    b.Property<Guid>("user_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("birth_date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("display_name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("is_active")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("updated_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("user_id");
+
+                    b.ToTable("cmp_user_snapshot", "camp");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Staff.StaffAssignment", b =>
+                {
+                    b.Property<Guid>("staff_assignment_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("assigned_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("camp_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("group_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("revoked_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("staff_role")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("staff_user_id")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("staff_assignment_id");
+
+                    b.HasIndex("group_id");
+
+                    b.HasIndex("camp_id", "staff_user_id");
+
+                    b.ToTable("cmp_staff_assignment", "camp");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Activities.Activity", b =>
+                {
+                    b.HasOne("KampConnect.Camp.Data.Entity.Camps.Camp", "Camp")
+                        .WithMany("Activities")
+                        .HasForeignKey("camp_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("KampConnect.Camp.Data.Entity.Groups.Group", "Group")
+                        .WithMany()
+                        .HasForeignKey("group_id")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Camp");
+
+                    b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Camps.CampStatusHistory", b =>
+                {
+                    b.HasOne("KampConnect.Camp.Data.Entity.Camps.Camp", "Camp")
+                        .WithMany("StatusHistory")
+                        .HasForeignKey("camp_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Camp");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Groups.Group", b =>
+                {
+                    b.HasOne("KampConnect.Camp.Data.Entity.Camps.Camp", "Camp")
+                        .WithMany("Groups")
+                        .HasForeignKey("camp_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Camp");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Participants.Participant", b =>
+                {
+                    b.HasOne("KampConnect.Camp.Data.Entity.Camps.Camp", "Camp")
+                        .WithMany("Participants")
+                        .HasForeignKey("camp_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("KampConnect.Camp.Data.Entity.Groups.Group", "Group")
+                        .WithMany("Participants")
+                        .HasForeignKey("group_id")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Camp");
+
+                    b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Participants.ParticipantGuardianScope", b =>
+                {
+                    b.HasOne("KampConnect.Camp.Data.Entity.Participants.Participant", "Participant")
+                        .WithMany("GuardianScopes")
+                        .HasForeignKey("participant_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Participant");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Staff.StaffAssignment", b =>
+                {
+                    b.HasOne("KampConnect.Camp.Data.Entity.Camps.Camp", "Camp")
+                        .WithMany("StaffAssignments")
+                        .HasForeignKey("camp_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("KampConnect.Camp.Data.Entity.Groups.Group", "Group")
+                        .WithMany()
+                        .HasForeignKey("group_id")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Camp");
+
+                    b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Camps.Camp", b =>
+                {
+                    b.Navigation("Activities");
+
+                    b.Navigation("Groups");
+
+                    b.Navigation("Participants");
+
+                    b.Navigation("StaffAssignments");
+
+                    b.Navigation("StatusHistory");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Groups.Group", b =>
+                {
+                    b.Navigation("Participants");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Participants.Participant", b =>
+                {
+                    b.Navigation("GuardianScopes");
                 });
 #pragma warning restore 612, 618
         }

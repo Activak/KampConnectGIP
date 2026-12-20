@@ -1,0 +1,43 @@
+# Camp: EF Core-migratiebundle (dotnet ef migrations bundle). Idempotent.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: camp-migrations
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        app: camp-migrations
+    spec:
+      restartPolicy: OnFailure
+      imagePullSecrets:
+        - name: ghcr-pull
+      containers:
+        - name: camp-migrations
+          image: kampconnect/camp-migrations
+          imagePullPolicy: Always
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kampconnect-secrets
+                  key: POSTGRES_PASSWORD
+            - name: CAMP_DB
+              value: "Host=postgres;Port=5432;Database=kampconnect_camp;Username=postgres;Password=$(POSTGRES_PASSWORD)"
+            # De bundle bouwt de host van de Camp-service op (niet gestart), en die eist
+            # deze connection string. Er wordt niet mee verbonden.
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kampconnect-secrets
+                  key: RABBITMQ_PASSWORD
+            - name: ConnectionStrings__messaging
+              value: "amqp://kampconnect:$(RABBITMQ_PASSWORD)@rabbitmq:5672"
+          args: ["--connection", "$(CAMP_DB)"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi

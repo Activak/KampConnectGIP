@@ -1,6 +1,6 @@
 # Staging op de lokale k3s-cluster, publiek via de Cloudflare Tunnel:
 #     https://auth.staging.kampconnect.be  → identity   (OAuth/OIDC, loginpagina)
-#     https://api.staging.kampconnect.be   → gateway    (/identity/api/..., /tenant/...)
+#     https://api.staging.kampconnect.be   → gateway    (/identity/api/..., /tenant/..., /user/..., /camp/...)
 #     https://app.staging.kampconnect.be   → dashboard
 #     https://staging.kampconnect.be       → web        (publieke website / landingspagina)
 #
@@ -56,6 +56,12 @@ images:
   - name: kampconnect/user-migrations
     newName: ghcr.io/xvn09/kampconnect-user-migrations
     newTag: staging
+  - name: kampconnect/camp
+    newName: ghcr.io/xvn09/kampconnect-camp
+    newTag: staging
+  - name: kampconnect/camp-migrations
+    newName: ghcr.io/xvn09/kampconnect-camp-migrations
+    newTag: staging
 
 configMapGenerator:
   - name: identity-config
@@ -70,6 +76,8 @@ configMapGenerator:
     envs: [config/gateway.env]
   - name: user-config
     envs: [config/user.env]
+  - name: camp-config
+    envs: [config/camp.env]
 
 # Alles onder secrets/ wordt door init-staging.sh gemaakt en staat NIET in git.
 secretGenerator:
