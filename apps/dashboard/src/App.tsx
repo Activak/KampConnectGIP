@@ -13,6 +13,7 @@ import RegisterPage from "./pages/auth/RegisterPage";
 import CampsPage from "./pages/camps/CampsPage";
 import NewCampPage from "./pages/camps/NewCampPage";
 import CampDetailPage from "./pages/camps/CampDetailPage";
+import JoinPage from "./pages/join/JoinPage";
 
 const App = () => {
     return (
@@ -31,6 +32,8 @@ const App = () => {
                     <Route path="/choose-tenant" element={<ChooseTenantPage />} />
                     <Route path="/" element={<HomePage />} />
                     <Route path="/register" element={<RegisterPage />} />
+                    {/* Ouders via de QR-code van een kamp (inloggen zonder organisatie) */}
+                    <Route path="/join/:code" element={<JoinPage />} />
                     <Route path="/signin-oidc" element={<SignInCallback />} />
                     <Route path="/signout-callback-oidc" element={<SignOutCallBack />} />
                     <Route path="*" element={<NotFoundPage />} />

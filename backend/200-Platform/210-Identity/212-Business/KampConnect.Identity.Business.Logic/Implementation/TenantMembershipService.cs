@@ -71,6 +71,42 @@ public class TenantMembershipService(
         return MembershipResult.Success();
     }
 
+    public async Task<MembershipResult> AddGuardianAsync(int tenantId, Guid userId, CancellationToken ct = default)
+    {
+        var role = await userRoleRepository.GetRoleByCodeAsync(RoleCodes.Guardian, ct);
+        if (role is null)
+        {
+            logger.LogError("Role {RoleCode} not found when adding guardian {UserId} to tenant {TenantId}", RoleCodes.Guardian, userId, tenantId);
+            return MembershipResult.Fail(MembershipError.RoleMissing);
+        }
+
+        if (await userRepository.GetByIdAsync(userId, ct) is null)
+        {
+            logger.LogWarning("User {UserId} not found when adding as guardian to tenant {TenantId}", userId, tenantId);
+            return MembershipResult.Fail(MembershipError.UserUnavailable);
+        }
+
+        // Tweede kind of tweede kamp in dezelfde organisatie: de rol is er al
+        if (await userRoleRepository.RoleExistsAsync(userId, role.role_id, tenantId, ct))
+        {
+            return MembershipResult.Success();
+        }
+
+        userRoleRepository.Add(new UserRole
+        {
+            user_id = userId,
+            tenant_id = tenantId,
+            role_id = role.role_id,
+            creation_timestamp = DateTime.UtcNow
+        });
+
+        await userRepository.SaveChangesAsync(ct);
+
+        logger.LogInformation("User {UserId} added as guardian to tenant {TenantId}", userId, tenantId);
+
+        return MembershipResult.Success();
+    }
+
     public async Task<TenantsResult> GetTenantsForUserAsync(Guid userId, CancellationToken ct = default)
     {
         List<int> tenantIds = await userRoleRepository.GetTenantIdsByUserIdAsync(userId, ct);

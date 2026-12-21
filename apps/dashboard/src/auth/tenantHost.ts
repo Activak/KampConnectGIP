@@ -24,6 +24,17 @@ function tenantBaseDomain(hostname: string = window.location.hostname): string |
 }
 
 /**
+ * Adres van het platform zelf (app.…), ook als de app op een organisatie-subdomein draait.
+ * Voor links naar ouders (QR-code): die zijn nog geen lid, dus inloggen zonder organisatie.
+ */
+export function platformOrigin(): string {
+    const base = tenantBaseDomain();
+    if (!getTenantSlugFromHost() || !base) return window.location.origin;
+    const port = window.location.port ? `:${window.location.port}` : "";
+    return `${window.location.protocol}//app.${base}${port}`;
+}
+
+/**
  * Staan subdomeinen per organisatie aan? Pas aanzetten (VITE_TENANT_SUBDOMAINS=true) als Identity
  * de redirect-URI's per subdomein kent en de "tenant"-parameter (slug) begrijpt.
  */

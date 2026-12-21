@@ -31,12 +31,26 @@ public abstract class CampControllerBase : ControllerBase
         return result.Succeeded ? onSuccess(result) : ToError(result);
     }
 
+    // Zonder tenant: enkel voor inschrijven via een kampcode (de tenant volgt dan uit de code)
+    protected async Task<IActionResult> ExecuteWithoutTenant<TResult>(Func<Guid, Task<TResult>> action, Func<TResult, IActionResult> onSuccess)
+        where TResult : ICampResult
+    {
+        if (!Guid.TryParse(User.FindFirst(KampConnectClaimTypes.Subject)?.Value, out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await action(userId);
+        return result.Succeeded ? onSuccess(result) : ToError(result);
+    }
+
     // Fouten volgens RFC 7807 (Problem Details), zoals in de OpenAPI
     private IActionResult ToError(ICampResult result) => result.Error switch
     {
         CampError.ValidationFailed => ValidationProblem(new ValidationProblemDetails(result.ValidationErrors ?? new Dictionary<string, string[]>())),
         CampError.CampNotFound or CampError.GroupNotFound or CampError.ParticipantNotFound
-            or CampError.StaffAssignmentNotFound or CampError.ActivityNotFound => Problem(title: result.Error.ToString(), statusCode: StatusCodes.Status404NotFound),
+            or CampError.StaffAssignmentNotFound or CampError.ActivityNotFound or CampError.InviteCodeNotFound
+            or CampError.InvalidInviteCode or CampError.JoinRequestNotFound => Problem(title: result.Error.ToString(), statusCode: StatusCodes.Status404NotFound),
         CampError.NotAuthorized => Problem(title: result.Error.ToString(), statusCode: StatusCodes.Status403Forbidden),
         _ => Problem(title: result.Error.ToString(), statusCode: StatusCodes.Status409Conflict)
     };

@@ -1,6 +1,7 @@
 using KampConnect.Camp.Data.Entity.Activities;
 using KampConnect.Camp.Data.Entity.Camps;
 using KampConnect.Camp.Data.Entity.Groups;
+using KampConnect.Camp.Data.Entity.Invitations;
 using KampConnect.Camp.Data.Entity.Messaging;
 using KampConnect.Camp.Data.Entity.Participants;
 using KampConnect.Camp.Data.Entity.Snapshots;
@@ -25,6 +26,10 @@ public class KampConnectCampDbContext(
     public DbSet<StaffAssignment> StaffAssignments { get; set; }
 
     public DbSet<Activity> Activities { get; set; }
+
+    public DbSet<CampInviteCode> CampInviteCodes { get; set; }
+
+    public DbSet<CampJoinRequest> CampJoinRequests { get; set; }
 
     public DbSet<UserSnapshot> UserSnapshots { get; set; }
 
@@ -177,6 +182,64 @@ public class KampConnectCampDbContext(
                   .WithMany()
                   .HasForeignKey(e => e.group_id)
                   .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // Configure the CampInviteCode entity
+        modelBuilder.Entity<CampInviteCode>(entity =>
+        {
+            entity.HasKey(e => e.invite_code_id);
+            entity.Property(e => e.camp_id).IsRequired();
+            entity.Property(e => e.purpose).IsRequired().HasConversion<string>().HasMaxLength(50);
+            entity.Property(e => e.code).IsRequired().HasMaxLength(16);
+            entity.Property(e => e.created_by_user_id).IsRequired();
+            entity.Property(e => e.use_count).IsRequired();
+            entity.Property(e => e.created_at).IsRequired();
+            entity.Property(e => e.expires_at).IsRequired();
+
+            // Inwisselen zoekt enkel op de code (altijd in hoofdletters bewaard)
+            entity.HasIndex(e => e.code).IsUnique();
+
+            // Codes van een kamp per doel opvragen (bv. de actieve oudercode)
+            entity.HasIndex(e => new { e.camp_id, e.purpose });
+
+            // Kamp weg = codes weg
+            entity.HasOne(e => e.Camp)
+                  .WithMany(c => c.InviteCodes)
+                  .HasForeignKey(e => e.camp_id)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Configure the CampJoinRequest entity
+        modelBuilder.Entity<CampJoinRequest>(entity =>
+        {
+            entity.HasKey(e => e.join_request_id);
+            entity.Property(e => e.camp_id).IsRequired();
+            entity.Property(e => e.invite_code_id).IsRequired();
+            entity.Property(e => e.guardian_user_id).IsRequired();
+            entity.Property(e => e.child_user_id).IsRequired();
+            entity.Property(e => e.child_display_name).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.status).IsRequired().HasConversion<string>().HasMaxLength(50);
+            entity.Property(e => e.requested_at).IsRequired();
+
+            // Per kind maar één openstaande aanvraag per kamp
+            entity.HasIndex(e => new { e.camp_id, e.child_user_id })
+                  .IsUnique()
+                  .HasFilter("status = 'pending'");
+
+            // Openstaande aanvragen van een kamp opvragen
+            entity.HasIndex(e => new { e.camp_id, e.status });
+
+            // Kamp weg = aanvragen weg
+            entity.HasOne(e => e.Camp)
+                  .WithMany(c => c.JoinRequests)
+                  .HasForeignKey(e => e.camp_id)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            // Een code met aanvragen verwijder je niet (intrekken volstaat)
+            entity.HasOne(e => e.InviteCode)
+                  .WithMany()
+                  .HasForeignKey(e => e.invite_code_id)
+                  .OnDelete(DeleteBehavior.Restrict);
         });
 
         // Configure the UserSnapshot entity (id komt van de User-service)

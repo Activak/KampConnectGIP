@@ -1,0 +1,132 @@
+/* /join/:code — zelfde gecentreerde kaart als de organisatiekiezer en het loginscherm */
+.join-page {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    box-sizing: border-box;
+    font-size: 1rem;
+}
+
+.join-page .card {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    max-width: 440px;
+    box-sizing: border-box;
+    padding: 32px 28px;
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 2px 6px rgba(47, 122, 92, .18), 0 6px 18px rgba(39, 99, 75, .22);
+}
+
+.join-page .logo {
+    display: block;
+    height: 52px;
+    margin: 0 auto 4px;
+}
+
+.join-page h1 {
+    margin: 0;
+    font-size: 1.625rem;
+    line-height: 1.1;
+    text-align: center;
+}
+
+.join-page .sub {
+    margin: -8px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    text-align: center;
+    color: var(--ink-2);
+}
+
+.join-code {
+    margin: 0;
+    text-align: center;
+    color: var(--ink-2);
+}
+
+.join-code strong {
+    font-family: var(--font-heading);
+    letter-spacing: 0.08em;
+    color: var(--ink);
+}
+
+.join-wide {
+    width: 100%;
+}
+
+.join-camp {
+    padding: 14px 16px;
+    border-radius: var(--radius-sm);
+    background: var(--brand-50);
+}
+
+.join-camp p {
+    margin: 0;
+}
+
+.join-camp-name {
+    font-family: var(--font-heading);
+    font-size: 1.125rem;
+    color: var(--ink);
+}
+
+.join-camp-meta,
+.join-camp-description {
+    margin-top: 4px !important;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+}
+
+.join-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.join-form-title {
+    margin: 0;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.join-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.join-children {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.join-children legend {
+    margin-bottom: 8px;
+    font-weight: 600;
+    font-size: 0.875rem;
+    color: var(--ink);
+}
+
+.join-child {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+.join-child:has(input:checked) {
+    border-color: var(--brand-500);
+    background: var(--brand-50);
+}

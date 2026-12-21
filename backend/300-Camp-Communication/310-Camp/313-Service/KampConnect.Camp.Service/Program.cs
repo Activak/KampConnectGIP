@@ -1,7 +1,10 @@
 using System.Text.Json;
+using System.Threading.RateLimiting;
 using System.Text.Json.Serialization;
 using KampConnect.Camp.Data.Context.Implementation;
 using KampConnect.Camp.Service.Authorization;
+using KampConnect.Camp.Service.Controllers;
+using KampConnect.Shared.Contracts.Authorization;
 using KampConnect.Shared.ServiceDefaults.Authentication;
 using KampConnect.Shared.ServiceDefaults.Cors;
 using KampConnect.Shared.ServiceDefaults.Messaging;
@@ -36,6 +39,16 @@ builder.Services.AddKampConnectAuthorization();
 
 builder.Services.AddCampPolicies();
 
+// Kampcodes inwisselen: max. 10 pogingen per minuut per gebruiker (tegen het raden van codes)
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(JoinController.JoinRateLimitPolicy, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.User.FindFirst(KampConnectClaimTypes.Subject)?.Value ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+});
+
 builder.AddKampConnectMessaging(typeof(Program).Assembly);
 
 builder.Services.AddKampConnectCors(builder.Configuration);
@@ -54,6 +67,8 @@ app.UseCors(CorsExtension.CorsPolicy);
 app.UseAuthentication();
 
 app.UseAuthorization();
+
+app.UseRateLimiter();
 
 // Liveness: draait het proces? Zonder checks, anders herstart Kubernetes de pod
 // bij elke storing van RabbitMQ of de database.

@@ -7,6 +7,12 @@ public interface ITenantMembershipService
 {
     Task<MembershipResult> AddOwnerAsync(int tenantId, Guid userId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Geeft een ouder de rol guardian binnen een organisatie (na goedkeuring van een kampaanvraag).
+    /// Idempotent: heeft de gebruiker de rol al, dan verandert er niets.
+    /// </summary>
+    Task<MembershipResult> AddGuardianAsync(int tenantId, Guid userId, CancellationToken ct = default);
+
     Task<TenantsResult> GetTenantsForUserAsync(Guid userId, CancellationToken ct = default);
 
     Task<TenantsResult> AddTenant(int tenantId, string tenantName, string tenantSlug, CancellationToken ct = default);

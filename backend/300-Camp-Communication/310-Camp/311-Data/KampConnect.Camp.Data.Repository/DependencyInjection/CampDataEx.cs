@@ -13,6 +13,8 @@ public static class CampDataEx
         services.AddScoped<IStaffAssignmentRepository, StaffAssignmentRepository>();
         services.AddScoped<IActivityRepository, ActivityRepository>();
         services.AddScoped<IUserSnapshotRepository, UserSnapshotRepository>();
+        services.AddScoped<ICampInviteCodeRepository, CampInviteCodeRepository>();
+        services.AddScoped<ICampJoinRequestRepository, CampJoinRequestRepository>();
 
         return services;
     }

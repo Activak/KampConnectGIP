@@ -12,7 +12,14 @@ public interface IParticipantRepository
 
     public Task<bool> IsActiveParticipantAsync(Guid campId, Guid childUserId, CancellationToken ct = default);
 
+    // Actieve deelname van een kind, inclusief guardian scopes (null = geen)
+    public Task<Participant?> GetActiveParticipantByChildAsync(Guid campId, Guid childUserId, CancellationToken ct = default);
+
     public void Add(Participant participant);
+
+    // Expliciet toevoegen: een nieuwe scope met een eigen Guid aan een getrackte collectie hangen
+    // ziet EF anders als een bestaande rij (UPDATE i.p.v. INSERT)
+    public void AddGuardianScope(ParticipantGuardianScope scope);
 
     public Task SaveChangesAsync(CancellationToken ct = default);
 }

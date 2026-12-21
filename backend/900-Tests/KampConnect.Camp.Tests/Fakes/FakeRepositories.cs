@@ -1,6 +1,7 @@
 using KampConnect.Camp.Data.Entity.Activities;
 using KampConnect.Camp.Data.Entity.Camps;
 using KampConnect.Camp.Data.Entity.Groups;
+using KampConnect.Camp.Data.Entity.Invitations;
 using KampConnect.Camp.Data.Entity.Participants;
 using KampConnect.Camp.Data.Entity.Staff;
 using KampConnect.Camp.Data.Interface.Repository;
@@ -20,6 +21,8 @@ public class FakeStore
     public List<ParticipantGuardianScope> GuardianScopes { get; } = [];
     public List<StaffAssignment> StaffAssignments { get; } = [];
     public List<Activity> Activities { get; } = [];
+    public List<CampInviteCode> InviteCodes { get; } = [];
+    public List<CampJoinRequest> JoinRequests { get; } = [];
     public Dictionary<Guid, string> DisplayNames { get; } = [];
     public int SaveCount { get; set; }
 
@@ -163,7 +166,62 @@ public class FakeParticipantRepository(FakeStore store) : IParticipantRepository
     public Task<bool> IsActiveParticipantAsync(Guid campId, Guid childUserId, CancellationToken ct = default) =>
         Task.FromResult(store.Participants.Any(p => p.camp_id == campId && p.child_user_id == childUserId && p.is_active));
 
+    public Task<Participant?> GetActiveParticipantByChildAsync(Guid campId, Guid childUserId, CancellationToken ct = default) =>
+        Task.FromResult(store.Participants.FirstOrDefault(p => p.camp_id == campId && p.child_user_id == childUserId && p.is_active));
+
     public void Add(Participant participant) => store.Participants.Add(participant);
+
+    public void AddGuardianScope(ParticipantGuardianScope scope)
+    {
+        var participant = store.Participants.Single(p => p.participant_id == scope.participant_id);
+        scope.Participant = participant;
+        participant.GuardianScopes.Add(scope);
+        store.GuardianScopes.Add(scope);
+    }
+
+    public Task SaveChangesAsync(CancellationToken ct = default)
+    {
+        store.SaveCount++;
+        return Task.CompletedTask;
+    }
+}
+
+public class FakeCampInviteCodeRepository(FakeStore store) : ICampInviteCodeRepository
+{
+    public Task<List<CampInviteCode>> GetInviteCodesByCampIdAsync(Guid campId, CancellationToken ct = default) =>
+        Task.FromResult(store.InviteCodes.Where(c => c.camp_id == campId).OrderByDescending(c => c.created_at).ToList());
+
+    public Task<CampInviteCode?> GetInviteCodeByIdAsync(Guid campId, Guid inviteCodeId, CancellationToken ct = default) =>
+        Task.FromResult(store.InviteCodes.FirstOrDefault(c => c.camp_id == campId && c.invite_code_id == inviteCodeId));
+
+    public Task<List<CampInviteCode>> GetUnrevokedInviteCodesAsync(Guid campId, InviteCodePurpose purpose, CancellationToken ct = default) =>
+        Task.FromResult(store.InviteCodes.Where(c => c.camp_id == campId && c.purpose == purpose && c.revoked_at == null).ToList());
+
+    public Task<bool> CodeExistsAsync(string code, CancellationToken ct = default) =>
+        Task.FromResult(store.InviteCodes.Any(c => c.code == code));
+
+    public Task<CampInviteCode?> GetInviteCodeByCodeAsync(string code, CancellationToken ct = default)
+    {
+        var inviteCode = store.InviteCodes.FirstOrDefault(c => c.code == code);
+        if (inviteCode is not null)
+        {
+            inviteCode.Camp = store.Camps.Single(c => c.camp_id == inviteCode.camp_id);
+        }
+        return Task.FromResult(inviteCode);
+    }
+
+    public Task<bool> TryUseAsync(Guid inviteCodeId, CancellationToken ct = default)
+    {
+        var inviteCode = store.InviteCodes.Single(c => c.invite_code_id == inviteCodeId);
+        if (inviteCode.max_uses is not null && inviteCode.use_count >= inviteCode.max_uses)
+        {
+            return Task.FromResult(false);
+        }
+        inviteCode.use_count++;
+        return Task.FromResult(true);
+    }
+
+    public void Add(CampInviteCode inviteCode) => store.InviteCodes.Add(inviteCode);
 
     public Task SaveChangesAsync(CancellationToken ct = default)
     {
@@ -179,6 +237,32 @@ public class FakeUserSnapshotRepository(FakeStore store) : IUserSnapshotReposito
             .Distinct()
             .Where(store.DisplayNames.ContainsKey)
             .ToDictionary(id => id, id => store.DisplayNames[id]));
+
+    public Task UpsertAsync(Guid userId, string displayName, DateOnly? birthDate, DateTime now, CancellationToken ct = default)
+    {
+        store.DisplayNames[userId] = displayName;
+        return Task.CompletedTask;
+    }
+}
+
+public class FakeCampJoinRequestRepository(FakeStore store) : ICampJoinRequestRepository
+{
+    public Task<List<CampJoinRequest>> GetJoinRequestsByCampIdAsync(Guid campId, JoinRequestStatus status, CancellationToken ct = default) =>
+        Task.FromResult(store.JoinRequests.Where(r => r.camp_id == campId && r.status == status).OrderBy(r => r.requested_at).ToList());
+
+    public Task<CampJoinRequest?> GetJoinRequestByIdAsync(Guid campId, Guid joinRequestId, CancellationToken ct = default) =>
+        Task.FromResult(store.JoinRequests.FirstOrDefault(r => r.camp_id == campId && r.join_request_id == joinRequestId));
+
+    public Task<bool> HasPendingRequestAsync(Guid campId, Guid childUserId, CancellationToken ct = default) =>
+        Task.FromResult(store.JoinRequests.Any(r => r.camp_id == campId && r.child_user_id == childUserId && r.status == JoinRequestStatus.pending));
+
+    public void Add(CampJoinRequest joinRequest) => store.JoinRequests.Add(joinRequest);
+
+    public Task SaveChangesAsync(CancellationToken ct = default)
+    {
+        store.SaveCount++;
+        return Task.CompletedTask;
+    }
 }
 
 // Onthoudt welke events gepubliceerd werden

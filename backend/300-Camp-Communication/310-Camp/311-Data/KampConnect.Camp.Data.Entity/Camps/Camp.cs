@@ -5,6 +5,7 @@ using KampConnect.Camp.Data.Entity.Activities;
 using KampConnect.Camp.Data.Entity.Groups;
 using KampConnect.Camp.Data.Entity.Participants;
 using KampConnect.Camp.Data.Entity.Staff;
+using KampConnect.Camp.Data.Entity.Invitations;
 
 namespace KampConnect.Camp.Data.Entity.Camps;
 
@@ -59,6 +60,10 @@ public class Camp
     public ICollection<StaffAssignment> StaffAssignments { get; set; } = new List<StaffAssignment>();
 
     public ICollection<Activity> Activities { get; set; } = new List<Activity>();
+
+    public ICollection<CampInviteCode> InviteCodes { get; set; } = new List<CampInviteCode>();
+
+    public ICollection<CampJoinRequest> JoinRequests { get; set; } = new List<CampJoinRequest>();
     #endregion
 
     #region ToString

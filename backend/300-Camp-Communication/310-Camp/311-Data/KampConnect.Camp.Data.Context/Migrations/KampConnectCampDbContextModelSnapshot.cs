@@ -181,6 +181,115 @@ namespace KampConnect.Camp.Data.Context.Migrations
                     b.ToTable("cmp_group", "camp");
                 });
 
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Invitations.CampInviteCode", b =>
+                {
+                    b.Property<Guid>("invite_code_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("camp_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("code")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime>("created_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("created_by_user_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("expires_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("max_uses")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("purpose")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime?>("revoked_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("revoked_by_user_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("updated_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("use_count")
+                        .HasColumnType("integer");
+
+                    b.HasKey("invite_code_id");
+
+                    b.HasIndex("code")
+                        .IsUnique();
+
+                    b.HasIndex("camp_id", "purpose");
+
+                    b.ToTable("cmp_invite_code", "camp");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Invitations.CampJoinRequest", b =>
+                {
+                    b.Property<Guid>("join_request_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("camp_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("child_birth_date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("child_display_name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("child_user_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("decided_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("decided_by_user_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("guardian_user_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("invite_code_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("participant_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("requested_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("join_request_id");
+
+                    b.HasIndex("invite_code_id");
+
+                    b.HasIndex("camp_id", "child_user_id")
+                        .IsUnique()
+                        .HasFilter("status = 'pending'");
+
+                    b.HasIndex("camp_id", "status");
+
+                    b.ToTable("cmp_join_request", "camp");
+                });
+
             modelBuilder.Entity("KampConnect.Camp.Data.Entity.Messaging.OutboxMessage", b =>
                 {
                     b.Property<Guid>("outbox_message_id")
@@ -395,6 +504,36 @@ namespace KampConnect.Camp.Data.Context.Migrations
                     b.Navigation("Camp");
                 });
 
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Invitations.CampInviteCode", b =>
+                {
+                    b.HasOne("KampConnect.Camp.Data.Entity.Camps.Camp", "Camp")
+                        .WithMany("InviteCodes")
+                        .HasForeignKey("camp_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Camp");
+                });
+
+            modelBuilder.Entity("KampConnect.Camp.Data.Entity.Invitations.CampJoinRequest", b =>
+                {
+                    b.HasOne("KampConnect.Camp.Data.Entity.Camps.Camp", "Camp")
+                        .WithMany("JoinRequests")
+                        .HasForeignKey("camp_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("KampConnect.Camp.Data.Entity.Invitations.CampInviteCode", "InviteCode")
+                        .WithMany()
+                        .HasForeignKey("invite_code_id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Camp");
+
+                    b.Navigation("InviteCode");
+                });
+
             modelBuilder.Entity("KampConnect.Camp.Data.Entity.Participants.Participant", b =>
                 {
                     b.HasOne("KampConnect.Camp.Data.Entity.Camps.Camp", "Camp")
@@ -447,6 +586,10 @@ namespace KampConnect.Camp.Data.Context.Migrations
                     b.Navigation("Activities");
 
                     b.Navigation("Groups");
+
+                    b.Navigation("InviteCodes");
+
+                    b.Navigation("JoinRequests");
 
                     b.Navigation("Participants");
 

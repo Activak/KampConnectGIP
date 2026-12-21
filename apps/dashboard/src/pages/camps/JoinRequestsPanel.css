@@ -1,0 +1,61 @@
+/* Paneel "Aanvragen" op de kamppagina (bouwt verder op .detail-panel) */
+.join-requests {
+    margin-top: 16px;
+}
+
+.join-requests-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 22px;
+    height: 22px;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: var(--radius-full);
+    background: var(--accent-coral-soft);
+    font-size: 0.75rem;
+    vertical-align: middle;
+    color: var(--accent-coral-600);
+}
+
+.join-requests-alert {
+    margin: 0 0 12px;
+}
+
+.join-request {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 0;
+}
+
+.join-request-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.join-request-name {
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.join-request-meta {
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+}
+
+.join-request-group {
+    width: auto;
+    min-width: 140px;
+}
+
+@media (max-width: 640px) {
+    .join-request {
+        flex-wrap: wrap;
+    }
+
+    .join-request-text {
+        flex-basis: 100%;
+    }
+}

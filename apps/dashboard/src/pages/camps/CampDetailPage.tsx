@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useAuth } from "react-oidc-context";
-import { getCamp, getGroups, getParticipants, getStaff, publishCamp, updateCampStatus } from "../../api/campApi";
+import { getCamp, getGroups, getInviteCodes, getJoinRequests, getParticipants, getStaff, publishCamp, updateCampStatus } from "../../api/campApi";
 import { ApiError } from "../../api/apiError";
-import type { Camp, CampStatus, Group, Participant, StaffAssignment } from "../../api/types";
+import type { Camp, CampStatus, Group, InviteCode, JoinRequest, Participant, StaffAssignment } from "../../api/types";
 import { usePageHeader } from "../../layouts/pageHeader";
 import ConfirmDialog, { type ConfirmItem } from "../../components/ConfirmDialog";
 import { formatAges, formatPeriod, getDisplayStatus, groupColors, numberInWords, plural } from "../../utils/campFormat";
@@ -15,6 +15,8 @@ import sendIcon from "../../assets/icons/send.svg";
 import eyeIcon from "../../assets/icons/eye.svg";
 import lockIcon from "../../assets/icons/lock.svg";
 import CampStatusBadge from "./CampStatusBadge";
+import InviteCodeDialog from "./InviteCodeDialog";
+import JoinRequestsPanel from "./JoinRequestsPanel";
 import "./CampDetailPage.css";
 
 interface CampData {
@@ -23,6 +25,9 @@ interface CampData {
     /** null = niet geladen (bv. geen rechten), dan tonen we geen aantal */
     participants: Participant[] | null;
     staff: StaffAssignment[] | null;
+    inviteCodes: InviteCode[] | null;
+    /** Openstaande aanvragen van ouders (null = niet geladen) */
+    joinRequests: JoinRequest[] | null;
 }
 
 /** Een statuswijziging die eerst bevestigd moet worden. */
@@ -47,6 +52,7 @@ const CampDetailPage = () => {
     const [pending, setPending] = useState<PendingAction | null>(null);
     const [busy, setBusy] = useState(false);
     const [actionError, setActionError] = useState<string | null>(null);
+    const [inviteOpen, setInviteOpen] = useState(false);
 
     const camp = data?.camp;
     usePageHeader(
@@ -57,14 +63,16 @@ const CampDetailPage = () => {
         if (!accessToken || !campId) return;
         let cancelled = false;
 
-        // Kamp en groepen zijn nodig; deelnemers en leiding zijn extra (bij een fout: geen aantallen).
+        // Kamp en groepen zijn nodig; deelnemers, leiding en codes zijn extra (bij een fout: niet tonen).
         Promise.all([
             getCamp(accessToken, campId),
             getGroups(accessToken, campId),
             getParticipants(accessToken, campId).catch(() => null),
-            getStaff(accessToken, campId).catch(() => null)
-        ]).then(([camp, groups, participants, staff]) => {
-            if (!cancelled) setData({ camp, groups, participants, staff });
+            getStaff(accessToken, campId).catch(() => null),
+            getInviteCodes(accessToken, campId).catch(() => null),
+            getJoinRequests(accessToken, campId).catch(() => null)
+        ]).then(([camp, groups, participants, staff, inviteCodes, joinRequests]) => {
+            if (!cancelled) setData({ camp, groups, participants, staff, inviteCodes, joinRequests });
         }).catch(error => {
             if (!cancelled) setLoadError(error instanceof Error ? error : new Error(String(error)));
         }).finally(() => {
@@ -72,6 +80,25 @@ const CampDetailPage = () => {
         });
 
         return () => { cancelled = true; };
+    }, [accessToken, campId]);
+
+    const closeInviteDialog = useCallback(() => setInviteOpen(false), []);
+
+    const setInviteCodes = useCallback((inviteCodes: InviteCode[]) => {
+        setData(current => current && { ...current, inviteCodes });
+    }, []);
+
+    // Behandelde aanvraag uit de lijst; na goedkeuren de deelnemers opnieuw laden (aantallen per groep)
+    const onJoinRequestDecided = useCallback((decided: JoinRequest) => {
+        setData(current => current && {
+            ...current,
+            joinRequests: current.joinRequests?.filter(r => r.joinRequestId !== decided.joinRequestId) ?? null
+        });
+        if (decided.status === "approved" && accessToken) {
+            getParticipants(accessToken, campId)
+                .then(participants => setData(current => current && { ...current, participants }))
+                .catch(() => { /* aantallen blijven dan even oud */ });
+        }
     }, [accessToken, campId]);
 
     const closeDialog = useCallback(() => {
@@ -118,7 +145,7 @@ const CampDetailPage = () => {
         );
     }
 
-    const { groups, participants, staff } = data;
+    const { groups, participants, staff, inviteCodes, joinRequests } = data;
     const status = getDisplayStatus(camp);
     const isFinished = camp.status === "passed" || camp.status === "archived";
 
@@ -137,13 +164,13 @@ const CampDetailPage = () => {
         return participants ? plural(kids, "deelnemer", "deelnemers") : null;
     };
 
-    // "Nog te doen": afgevinkt wat het kamp al heeft. Uitnodigingen bestaan nog niet in de backend.
+    // "Nog te doen": afgevinkt wat het kamp al heeft. Uitnodigen = er is een actieve oudercode.
     const tasks = [
         { label: "Kampdetails invullen", done: true },
         { label: "Groepen samenstellen", done: groups.length > 0 },
         { label: "Deelnemers importeren", done: (participants?.length ?? 0) > 0 },
         { label: "Kamp publiceren", done: camp.isPublished },
-        { label: "Uitnodigingen versturen", done: false }
+        { label: "Uitnodigingen versturen", done: inviteCodes?.some(c => c.purpose === "guardian" && c.isActive) ?? false }
     ].map(task => isFinished ? { ...task, done: true } : task);
 
     const groupChats = groups.length === 0
@@ -210,8 +237,12 @@ const CampDetailPage = () => {
                     <button type="button" className="btn btn-soft" disabled title="Binnenkort">Verslag downloaden</button>
                 ) : (
                     <>
-                        {/* Uitnodigingscodes bestaan nog niet in de backend */}
-                        <button type="button" className="btn btn-soft" disabled title="Binnenkort">Uitnodigingscodes genereren</button>
+                        {/* Zonder codes geladen (bv. geen rechten) geen knop */}
+                        {inviteCodes && (
+                            <button type="button" className="btn btn-soft" onClick={() => setInviteOpen(true)}>
+                                {inviteCodes.some(c => c.purpose === "guardian" && c.isActive) ? "Uitnodigingscode" : "Uitnodigingscodes genereren"}
+                            </button>
+                        )}
                         {!camp.isPublished && (
                             <button type="button" className="btn btn-primary" onClick={() => setPending("publish")}>Publiceren</button>
                         )}
@@ -269,6 +300,16 @@ const CampDetailPage = () => {
                     </ul>
                 </div>
             </div>
+
+            {accessToken && joinRequests && joinRequests.length > 0 && (
+                <JoinRequestsPanel campId={camp.campId} accessToken={accessToken} groups={groups}
+                    requests={joinRequests} onDecided={onJoinRequestDecided} />
+            )}
+
+            {inviteOpen && accessToken && inviteCodes && (
+                <InviteCodeDialog camp={camp} accessToken={accessToken} codes={inviteCodes}
+                    onCodesChange={setInviteCodes} onClose={closeInviteDialog} />
+            )}
 
             {pending && (
                 <ConfirmDialog {...dialogs[pending]} busy={busy} error={actionError}

@@ -16,7 +16,14 @@ public enum CampError
     InvalidStatusTransition = 9,
     GroupHasActiveParticipants = 10,
     AlreadyParticipant = 11,
-    AlreadyAssigned = 12
+    AlreadyAssigned = 12,
+    InviteCodeNotFound = 13,
+    CampClosed = 14,
+    InvalidInviteCode = 15,
+    InviteCodeUsedUp = 16,
+    AlreadyRequested = 17,
+    JoinRequestNotFound = 18,
+    JoinRequestAlreadyDecided = 19
 }
 
 // Gemeenschappelijk voor alle results, zodat de controllers fouten op één plek vertalen

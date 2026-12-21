@@ -29,7 +29,14 @@ public class ParticipantRepository(KampConnectCampDbContext dbContext) : IPartic
     public Task<bool> IsActiveParticipantAsync(Guid campId, Guid childUserId, CancellationToken ct = default) =>
         dbContext.Participants.AnyAsync(p => p.camp_id == campId && p.child_user_id == childUserId && p.is_active, ct);
 
+    public Task<Participant?> GetActiveParticipantByChildAsync(Guid campId, Guid childUserId, CancellationToken ct = default) =>
+        dbContext.Participants
+            .Include(p => p.GuardianScopes)
+            .FirstOrDefaultAsync(p => p.camp_id == campId && p.child_user_id == childUserId && p.is_active, ct);
+
     public void Add(Participant participant) => dbContext.Participants.Add(participant);
+
+    public void AddGuardianScope(ParticipantGuardianScope scope) => dbContext.ParticipantGuardianScopes.Add(scope);
 
     public Task SaveChangesAsync(CancellationToken ct = default) => dbContext.SaveChangesAsync(ct);
 }

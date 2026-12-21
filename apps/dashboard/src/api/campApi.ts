@@ -1,5 +1,5 @@
 import { ensureOk } from './apiError';
-import type { Camp, CampCreateRequest, CampStatus, Group, GroupCreateRequest, Page, Participant, StaffAssignment } from './types';
+import type { Camp, CampCreateRequest, CampStatus, Group, GroupCreateRequest, InviteCode, InviteCodeCreateRequest, InvitePreview, JoinRequest, JoinRequestCreateRequest, Page, Participant, StaffAssignment } from './types';
 
 const baseUrl = `${import.meta.env.VITE_API_URL}/camp/api/camps`;
 
@@ -84,6 +84,83 @@ export async function updateCampStatus(accessToken: string, campId: string, stat
         method: 'PUT',
         headers: headers(accessToken),
         body: JSON.stringify({ status })
+    });
+    await ensureOk(response);
+    return response.json();
+}
+
+/** Alle kampcodes van een kamp, nieuwste eerst (enkel leiding en organisatiebeheerders). */
+export async function getInviteCodes(accessToken: string, campId: string): Promise<InviteCode[]> {
+    const response = await fetch(`${baseUrl}/${campId}/invite-codes`, { headers: headers(accessToken) });
+    await ensureOk(response);
+    return response.json();
+}
+
+/** Nieuwe kampcode; een actieve code met hetzelfde doel wordt ingetrokken. 409 als het kamp afgelopen is. */
+export async function createInviteCode(accessToken: string, campId: string, request: InviteCodeCreateRequest): Promise<InviteCode> {
+    const response = await fetch(`${baseUrl}/${campId}/invite-codes`, {
+        method: 'POST',
+        headers: headers(accessToken),
+        body: JSON.stringify(request)
+    });
+    await ensureOk(response);
+    return response.json();
+}
+
+/** Kampcode intrekken: de QR-code en de link werken daarna niet meer. */
+export async function revokeInviteCode(accessToken: string, campId: string, inviteCodeId: string): Promise<InviteCode> {
+    const response = await fetch(`${baseUrl}/${campId}/invite-codes/${inviteCodeId}/revoke`, {
+        method: 'POST',
+        headers: headers(accessToken)
+    });
+    await ensureOk(response);
+    return response.json();
+}
+
+// ---------- Inschrijven via een kampcode ----------
+
+const joinUrl = `${import.meta.env.VITE_API_URL}/camp/api/join`;
+
+/** Kamp bij een code (voor ouders, zonder organisatie in het token). 404 = code werkt niet (meer). */
+export async function getInvitePreview(accessToken: string, code: string): Promise<InvitePreview> {
+    const response = await fetch(`${joinUrl}/${encodeURIComponent(code)}`, { headers: headers(accessToken) });
+    await ensureOk(response);
+    return response.json();
+}
+
+/** Aanvraag om een kind in te schrijven; de leiding keurt goed of weigert. */
+export async function requestJoin(accessToken: string, code: string, request: JoinRequestCreateRequest): Promise<JoinRequest> {
+    const response = await fetch(`${joinUrl}/${encodeURIComponent(code)}`, {
+        method: 'POST',
+        headers: headers(accessToken),
+        body: JSON.stringify(request)
+    });
+    await ensureOk(response);
+    return response.json();
+}
+
+/** Openstaande aanvragen van een kamp (leiding en organisatiebeheerders). */
+export async function getJoinRequests(accessToken: string, campId: string): Promise<JoinRequest[]> {
+    const response = await fetch(`${baseUrl}/${campId}/join-requests`, { headers: headers(accessToken) });
+    await ensureOk(response);
+    return response.json();
+}
+
+/** Goedkeuren: het kind komt in de gekozen groep en de ouder krijgt toegang. */
+export async function approveJoinRequest(accessToken: string, campId: string, joinRequestId: string, groupId: string): Promise<JoinRequest> {
+    const response = await fetch(`${baseUrl}/${campId}/join-requests/${joinRequestId}/approve`, {
+        method: 'POST',
+        headers: headers(accessToken),
+        body: JSON.stringify({ groupId })
+    });
+    await ensureOk(response);
+    return response.json();
+}
+
+export async function rejectJoinRequest(accessToken: string, campId: string, joinRequestId: string): Promise<JoinRequest> {
+    const response = await fetch(`${baseUrl}/${campId}/join-requests/${joinRequestId}/reject`, {
+        method: 'POST',
+        headers: headers(accessToken)
     });
     await ensureOk(response);
     return response.json();

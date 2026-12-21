@@ -12,6 +12,8 @@ public static class CampBusinessEx
         services.AddScoped<IParticipantService, ParticipantService>();
         services.AddScoped<IStaffAssignmentService, StaffAssignmentService>();
         services.AddScoped<IActivityService, ActivityService>();
+        services.AddScoped<IInviteCodeService, InviteCodeService>();
+        services.AddScoped<IJoinRequestService, JoinRequestService>();
         services.AddSingleton(TimeProvider.System);
 
         return services;

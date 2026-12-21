@@ -25,6 +25,8 @@ tags:
   description: Kinderen en leiding toewijzen
 - name: Activiteiten
   description: Programma van een kamp
+- name: Kampcodes
+  description: Uitnodigingscodes (QR) om bij een kamp aan te sluiten
 paths:
   /api/camps:
     get:
@@ -668,6 +670,299 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/camps/{campId}/invite-codes:
+    get:
+      tags:
+      - Kampcodes
+      summary: Kampcodes opvragen
+      description: 'Alle codes van het kamp, nieuwste eerst (ook ingetrokken en vervallen).
+
+
+        **Rollen:** `organisation_admin`, `staff`'
+      parameters:
+      - name: campId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InviteCode'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Kampcodes
+      summary: Kampcode aanmaken
+      description: 'Zonder `expiresAt` vervalt de code na een jaar; zonder `maxUses` is ze onbeperkt bruikbaar.
+        Een nog actieve code met hetzelfde doel wordt ingetrokken. Niet mogelijk voor een afgelopen of gearchiveerd
+        kamp (409).
+
+
+        **Rollen:** `organisation_admin`, `staff`'
+      parameters:
+      - name: campId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteCodeInput'
+      responses:
+        '201':
+          description: Aangemaakt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteCode'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/camps/{campId}/invite-codes/{inviteCodeId}/revoke:
+    post:
+      tags:
+      - Kampcodes
+      summary: Kampcode intrekken
+      description: 'Idempotent: een al ingetrokken code blijft ongewijzigd.
+
+
+        **Rollen:** `organisation_admin`, `staff`'
+      parameters:
+      - name: campId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: inviteCodeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteCode'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/camps/{campId}/join-requests:
+    get:
+      tags:
+      - Kampcodes
+      summary: Openstaande aanvragen
+      description: 'Aanvragen van ouders via de kampcode, oudste eerst.
+
+
+        **Rollen:** `organisation_admin`, `staff`'
+      parameters:
+      - name: campId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JoinRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/camps/{campId}/join-requests/{joinRequestId}/approve:
+    post:
+      tags:
+      - Kampcodes
+      summary: Aanvraag goedkeuren
+      description: 'Het kind wordt deelnemer in de gekozen groep (bestond het al, dan blijft de groep) en de ouder
+        krijgt toegang. Publiceert `camp.ParticipantAdded.v1` (nieuw kind) en `camp.GuardianApproved.v1`; Identity
+        geeft de ouder daarop de rol `guardian`.
+
+
+        **Rollen:** `organisation_admin`, `staff`'
+      parameters:
+      - name: campId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: joinRequestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - groupId
+              properties:
+                groupId:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinRequest'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/camps/{campId}/join-requests/{joinRequestId}/reject:
+    post:
+      tags:
+      - Kampcodes
+      summary: Aanvraag weigeren
+      description: '**Rollen:** `organisation_admin`, `staff`'
+      parameters:
+      - name: campId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: joinRequestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/join/{code}:
+    get:
+      tags:
+      - Kampcodes
+      summary: Kamp bij een code bekijken
+      description: 'Voor ouders, **zonder** `tenant_id` in het token (de organisatie volgt uit de code). Hoofdletters,
+        spaties en streepjes maken niet uit. Onbekend, vervallen, op, of kamp niet gepubliceerd/afgelopen: altijd
+        404. Max. 10 pogingen per minuut (429).
+
+
+        **Rollen:** `guardian`'
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitePreview'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Kampcodes
+      summary: Aanvraag doen
+      description: 'Voor ouders, zonder `tenant_id`. `childUserId` is een kind uit het gezin van de ouder (User-service).
+        De leiding keurt de aanvraag goed of weigert ze. 409 als het kind al ingeschreven is of er al een aanvraag
+        openstaat.
+
+
+        **Rollen:** `guardian`'
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinRequestInput'
+      responses:
+        '202':
+          description: Aanvraag ontvangen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinRequest'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/camps/{campId}/activities:
     get:
       tags:
@@ -1033,3 +1328,137 @@ components:
             type: string
             format: uuid
       - $ref: '#/components/schemas/ActivityInput'
+    InviteCodePurpose:
+      type: string
+      enum:
+      - guardian
+      - staff
+    JoinRequestStatus:
+      type: string
+      enum:
+      - pending
+      - approved
+      - rejected
+    InvitePreview:
+      type: object
+      properties:
+        campId:
+          type: string
+          format: uuid
+        campName:
+          type: string
+        description:
+          type: string
+        location:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        ageMin:
+          type: integer
+          format: int32
+        ageMax:
+          type: integer
+          format: int32
+    JoinRequestInput:
+      type: object
+      required:
+      - childUserId
+      - childFirstName
+      - childLastName
+      properties:
+        childUserId:
+          type: string
+          format: uuid
+        childFirstName:
+          type: string
+        childLastName:
+          type: string
+        childBirthDate:
+          type: string
+          format: date
+    JoinRequest:
+      type: object
+      properties:
+        joinRequestId:
+          type: string
+          format: uuid
+        campId:
+          type: string
+          format: uuid
+        guardianUserId:
+          type: string
+          format: uuid
+        childUserId:
+          type: string
+          format: uuid
+        childDisplayName:
+          type: string
+          example: Lotte Peeters
+        childBirthDate:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/JoinRequestStatus'
+        requestedAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type: string
+          format: date-time
+        participantId:
+          type: string
+          format: uuid
+          description: Ingevuld na goedkeuring
+    InviteCodeInput:
+      type: object
+      required:
+      - purpose
+      properties:
+        purpose:
+          $ref: '#/components/schemas/InviteCodePurpose'
+        expiresAt:
+          type: string
+          format: date-time
+          description: Leeg = één jaar na het aanmaken
+        maxUses:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Leeg = onbeperkt
+    InviteCode:
+      type: object
+      properties:
+        inviteCodeId:
+          type: string
+          format: uuid
+        campId:
+          type: string
+          format: uuid
+        purpose:
+          $ref: '#/components/schemas/InviteCodePurpose'
+        code:
+          type: string
+          example: K7RM4QXP
+          description: 8 tekens, zonder 0/O/1/I/L
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        maxUses:
+          type: integer
+          format: int32
+        useCount:
+          type: integer
+          format: int32
+        revokedAt:
+          type: string
+          format: date-time
+        isActive:
+          type: boolean
+          description: Niet ingetrokken, niet vervallen en het maximum niet bereikt

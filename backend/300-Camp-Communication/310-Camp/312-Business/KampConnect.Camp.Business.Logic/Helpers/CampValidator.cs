@@ -106,6 +106,20 @@ internal sealed class CampValidator
         return this;
     }
 
+    // Kampcode: vervaldatum in de toekomst en (indien opgegeven) minstens één keer bruikbaar
+    public CampValidator InviteCodeLimits(DateTime expiresAt, int? maxUses, DateTime now)
+    {
+        if (expiresAt <= now)
+        {
+            AddError("ExpiresAt", CampErrorCodes.ExpiresInPast);
+        }
+        if (maxUses is not null && maxUses < 1)
+        {
+            AddError("MaxUses", CampErrorCodes.MaxUsesInvalid);
+        }
+        return this;
+    }
+
     // Paging volgens de OpenAPI: page >= 1, pageSize 1..100
     public CampValidator Paging(int page, int pageSize)
     {

@@ -1,4 +1,5 @@
 using KampConnect.Camp.Data.Context.Implementation;
+using KampConnect.Camp.Data.Entity.Snapshots;
 using KampConnect.Camp.Data.Interface.Repository;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,5 +19,26 @@ public class UserSnapshotRepository(KampConnectCampDbContext dbContext) : IUserS
             .AsNoTracking()
             .Where(u => ids.Contains(u.user_id))
             .ToDictionaryAsync(u => u.user_id, u => u.display_name, ct);
+    }
+
+    public async Task UpsertAsync(Guid userId, string displayName, DateOnly? birthDate, DateTime now, CancellationToken ct = default)
+    {
+        var snapshot = await dbContext.UserSnapshots.FirstOrDefaultAsync(u => u.user_id == userId, ct);
+        if (snapshot is null)
+        {
+            dbContext.UserSnapshots.Add(new UserSnapshot
+            {
+                user_id = userId,
+                display_name = displayName,
+                birth_date = birthDate,
+                is_active = true,
+                updated_at = now
+            });
+            return;
+        }
+
+        snapshot.display_name = displayName;
+        snapshot.birth_date = birthDate ?? snapshot.birth_date;
+        snapshot.updated_at = now;
     }
 }

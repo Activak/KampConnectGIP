@@ -345,7 +345,7 @@ Auth bezit de credentials, User bezit de persoon. Een kind is een profiel **zond
 }))
 
 # ═════════════════════════ 04 Camp ═════════════════════════
-K = 'Kampen'; GR = 'Groepen'; D = 'Deelnemers & leiding'; AC = 'Activiteiten'
+K = 'Kampen'; GR = 'Groepen'; D = 'Deelnemers & leiding'; AC = 'Activiteiten'; IC = 'Kampcodes'
 FILES.append(spec('camp-service.openapi.yaml', 'Camp Service', """
 Het kamp als organisatorische eenheid: kampen, groepen, deelnemers en leiding. Camp bepaalt **wie met wie**
 mag communiceren; Messaging en Calling bouwen hun rechten op uit de `camp.*`-events. Geen inschrijvingen of betalingen.
@@ -353,7 +353,7 @@ Database: `cmp_*`.
 
 Levenscyclus: `planned` → `active` → `ended` → `archived` (los daarvan: gepubliceerd ja/nee).
 """, [(K, 'Kampen en hun status'), (GR, 'Groepsindeling binnen een kamp'), (D, 'Kinderen en leiding toewijzen'),
-      (AC, 'Programma van een kamp')], {
+      (AC, 'Programma van een kamp'), (IC, 'Uitnodigingscodes (QR) om bij een kamp aan te sluiten')], {
     '/api/camps': {
         'get': op(K, 'Kampen opvragen', 'Een ouder ziet enkel kampen waar een van zijn kinderen aan deelneemt.',
                   roles=['guardian', 'staff'], params=[P('status', t=R('CampStatus'))] + PAGE_PARAMS,
@@ -417,6 +417,47 @@ Levenscyclus: `planned` → `active` → `ended` → `archived` (los daarvan: ge
         'delete': op(D, 'Toewijzing intrekken', roles=['organisation_admin', 'staff'],
                      params=[ID('campId'), ID('staffAssignmentId')], ok=('204', None, 'Ingetrokken'), errors=['404']),
     },
+    '/api/camps/{campId}/invite-codes': {
+        'get': op(IC, 'Kampcodes opvragen', 'Alle codes van het kamp, nieuwste eerst (ook ingetrokken en vervallen).',
+                  roles=['organisation_admin', 'staff'], params=[ID('campId')], ok=('200', A(R('InviteCode')), 'OK'), errors=['404']),
+        'post': op(IC, 'Kampcode aanmaken',
+                   'Zonder `expiresAt` vervalt de code na een jaar; zonder `maxUses` is ze onbeperkt bruikbaar. '
+                   'Een nog actieve code met hetzelfde doel wordt ingetrokken. Niet mogelijk voor een afgelopen of gearchiveerd kamp (409).',
+                   roles=['organisation_admin', 'staff'], params=[ID('campId')], body=R('InviteCodeInput'),
+                   ok=('201', R('InviteCode'), 'Aangemaakt'), errors=['404', '409']),
+    },
+    '/api/camps/{campId}/invite-codes/{inviteCodeId}/revoke': {
+        'post': op(IC, 'Kampcode intrekken', 'Idempotent: een al ingetrokken code blijft ongewijzigd.',
+                   roles=['organisation_admin', 'staff'], params=[ID('campId'), ID('inviteCodeId')],
+                   ok=('200', R('InviteCode'), 'OK'), errors=['404']),
+    },
+    '/api/camps/{campId}/join-requests': {
+        'get': op(IC, 'Openstaande aanvragen', 'Aanvragen van ouders via de kampcode, oudste eerst.',
+                  roles=['organisation_admin', 'staff'], params=[ID('campId')], ok=('200', A(R('JoinRequest')), 'OK'), errors=['404']),
+    },
+    '/api/camps/{campId}/join-requests/{joinRequestId}/approve': {
+        'post': op(IC, 'Aanvraag goedkeuren',
+                   'Het kind wordt deelnemer in de gekozen groep (bestond het al, dan blijft de groep) en de ouder krijgt toegang. '
+                   'Publiceert `camp.ParticipantAdded.v1` (nieuw kind) en `camp.GuardianApproved.v1`; Identity geeft de ouder daarop de rol `guardian`.',
+                   roles=['organisation_admin', 'staff'], params=[ID('campId'), ID('joinRequestId')],
+                   body=O(['groupId'], groupId='uuid'), ok=('200', R('JoinRequest'), 'OK'), errors=['404', '409']),
+    },
+    '/api/camps/{campId}/join-requests/{joinRequestId}/reject': {
+        'post': op(IC, 'Aanvraag weigeren', roles=['organisation_admin', 'staff'], params=[ID('campId'), ID('joinRequestId')],
+                   ok=('200', R('JoinRequest'), 'OK'), errors=['404', '409']),
+    },
+    '/api/join/{code}': {
+        'get': op(IC, 'Kamp bij een code bekijken',
+                  'Voor ouders, **zonder** `tenant_id` in het token (de organisatie volgt uit de code). '
+                  'Hoofdletters, spaties en streepjes maken niet uit. Onbekend, vervallen, op, of kamp niet gepubliceerd/afgelopen: altijd 404. '
+                  'Max. 10 pogingen per minuut (429).',
+                  roles=['guardian'], params=[P('code', 'path', required=True)], ok=('200', R('InvitePreview'), 'OK'), errors=['404']),
+        'post': op(IC, 'Aanvraag doen',
+                   'Voor ouders, zonder `tenant_id`. `childUserId` is een kind uit het gezin van de ouder (User-service). '
+                   'De leiding keurt de aanvraag goed of weigert ze. 409 als het kind al ingeschreven is of er al een aanvraag openstaat.',
+                   roles=['guardian'], params=[P('code', 'path', required=True)], body=R('JoinRequestInput'),
+                   ok=('202', R('JoinRequest'), 'Aanvraag ontvangen'), errors=['404', '409']),
+    },
     '/api/camps/{campId}/activities': {
         'get': op(AC, 'Programma opvragen', roles=['guardian', 'staff'], params=[ID('campId'), P('groupId', t='uuid')],
                   ok=('200', A(R('Activity')), 'OK'), errors=['404']),
@@ -446,6 +487,22 @@ Levenscyclus: `planned` → `active` → `ended` → `archived` (los daarvan: ge
     'ActivityInput': O(['title', 'startsAt', 'endsAt'], title=S('string', example='Dropping'), description='text',
                        groupId=S('uuid', description='Leeg = voor het hele kamp'), startsAt='datetime', endsAt='datetime'),
     'Activity': {'allOf': [O(activityId='uuid'), R('ActivityInput')]},
+    'InviteCodePurpose': E('guardian', 'staff'),
+    'JoinRequestStatus': E('pending', 'approved', 'rejected'),
+    'InvitePreview': O(campId='uuid', campName='string', description='text', location='string', startDate='date', endDate='date',
+                       ageMin='int', ageMax='int'),
+    'JoinRequestInput': O(['childUserId', 'childFirstName', 'childLastName'], childUserId='uuid', childFirstName='string',
+                          childLastName='string', childBirthDate='date'),
+    'JoinRequest': O(joinRequestId='uuid', campId='uuid', guardianUserId='uuid', childUserId='uuid',
+                     childDisplayName=S('string', example='Lotte Peeters'), childBirthDate='date', status=R('JoinRequestStatus'),
+                     requestedAt='datetime', decidedAt='datetime', participantId=S('uuid', description='Ingevuld na goedkeuring')),
+    'InviteCodeInput': O(['purpose'], purpose=R('InviteCodePurpose'),
+                         expiresAt=S('datetime', description='Leeg = één jaar na het aanmaken'),
+                         maxUses=S('int', minimum=1, description='Leeg = onbeperkt')),
+    'InviteCode': O(inviteCodeId='uuid', campId='uuid', purpose=R('InviteCodePurpose'),
+                    code=S('string', example='K7RM4QXP', description='8 tekens, zonder 0/O/1/I/L'),
+                    createdAt='datetime', expiresAt='datetime', maxUses='int', useCount='int', revokedAt='datetime',
+                    isActive=S('bool', description='Niet ingetrokken, niet vervallen en het maximum niet bereikt')),
 }))
 
 # ═════════════════════════ 05 Messaging ═════════════════════════
