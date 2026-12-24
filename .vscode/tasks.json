@@ -98,6 +98,13 @@
       "problemMatcher": []
     },
     {
+      "label": "web: install",
+      "type": "shell",
+      "command": "npm install",
+      "options": { "cwd": "${workspaceFolder}/apps/web" },
+      "problemMatcher": []
+    },
+    {
       "label": "dashboard: build",
       "type": "shell",
       "command": "npm run build",
