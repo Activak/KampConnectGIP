@@ -1,4 +1,28 @@
+using KampConnect.Messaging.Data.Context.Implementation;
+using KampConnect.Messaging.Service.Hubs;
+using KampConnect.Shared.ServiceDefaults.Authentication;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
+
+
 var builder = WebApplication.CreateBuilder(args);
+
+// Add database
+builder.Services.AddDbContext<KampConnectMessagingDbContext>(options =>
+{
+    options.UseNpgsql(builder.Configuration.GetConnectionString("kampconnect_messaging"));
+});
+
+// Add authentication
+builder.AddKampConnectJwtAuthentication();
+
+// Add authorization
+builder.Services.AddKampConnectAuthorization();
+
+// Add SignalR
+builder.Services.AddSignalR();
+
+builder.Services.AddSingleton<IUserIdProvider, SubjectUserIdProvider>();
 
 // Add services to the container.
 
@@ -8,10 +32,15 @@ var app = builder.Build();
 
 // Configure the HTTP request pipeline.
 
-app.UseHttpsRedirection();
+app.UseAuthentication();
 
 app.UseAuthorization();
 
 app.MapControllers();
+
+app.MapHub<ChatHub>("/hubs/chat", options =>
+{
+    options.CloseOnAuthenticationExpiration = true;
+});
 
 app.Run();

@@ -1,0 +1,75 @@
+using KampConnect.Messaging.Data.Entity.Conversations;
+using KampConnect.Messaging.Data.Entity.Messages;
+using Microsoft.EntityFrameworkCore;
+
+namespace KampConnect.Messaging.Data.Context.Implementation;
+
+/// <summary>Database van de Messaging-service: gesprekken, deelnemers en berichten.</summary>
+public class KampConnectMessagingDbContext(
+    DbContextOptions<KampConnectMessagingDbContext> options) : DbContext(options)
+{
+    public DbSet<Conversation> Conversations { get; set; }
+
+    public DbSet<ConversationParticipant> ConversationParticipants { get; set; }
+
+    public DbSet<Message> Messages { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // Configure the Conversation entity
+        modelBuilder.Entity<Conversation>(entity =>
+        {
+            entity.HasKey(e => e.conversation_id);
+            entity.Property(e => e.tenant_id).IsRequired();
+            entity.Property(e => e.conversation_type).IsRequired().HasConversion<string>().HasMaxLength(50);
+            entity.Property(e => e.title).HasMaxLength(150);
+            entity.Property(e => e.created_at).IsRequired();
+
+            // Gesprekken van een organisatie opvragen, eventueel per kamp
+            entity.HasIndex(e => new { e.tenant_id, e.camp_id });
+        });
+
+        // Configure the ConversationParticipant entity
+        modelBuilder.Entity<ConversationParticipant>(entity =>
+        {
+            entity.HasKey(e => e.conversation_participant_id);
+            entity.Property(e => e.conversation_id).IsRequired();
+            entity.Property(e => e.user_id).IsRequired();
+            entity.Property(e => e.joined_at).IsRequired();
+            entity.Property(e => e.is_muted).IsRequired();
+
+            // Een gebruiker zit maar één keer in hetzelfde gesprek
+            entity.HasIndex(e => new { e.conversation_id, e.user_id }).IsUnique();
+
+            // Snel "mijn gesprekken" opzoeken
+            entity.HasIndex(e => e.user_id);
+
+            // Gesprek weg = deelnemers weg
+            entity.HasOne(e => e.Conversation)
+                  .WithMany(c => c.Participants)
+                  .HasForeignKey(e => e.conversation_id)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Configure the Message entity
+        modelBuilder.Entity<Message>(entity =>
+        {
+            entity.HasKey(e => e.message_id);
+            entity.Property(e => e.conversation_id).IsRequired();
+            entity.Property(e => e.sender_user_id).IsRequired();
+            entity.Property(e => e.body).IsRequired().HasMaxLength(4000);
+            entity.Property(e => e.sent_at).IsRequired();
+
+            // Historiek van een gesprek chronologisch opvragen
+            entity.HasIndex(e => new { e.conversation_id, e.sent_at });
+
+            // Een gesprek met berichten verwijder je niet (berichten blijven altijd bewaard)
+            entity.HasOne(e => e.Conversation)
+                  .WithMany(c => c.Messages)
+                  .HasForeignKey(e => e.conversation_id)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+}

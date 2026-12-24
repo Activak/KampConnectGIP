@@ -1,16 +1,39 @@
 {
   "version": "2.0.0",
+  "windows": {
+    "options": {
+      "shell": { "executable": "C:\\Program Files\\Git\\bin\\bash.exe", "args": ["-c"] }
+    }
+  },
   "inputs": [
     {
       "id": "service",
       "type": "pickString",
       "description": "Welke service?",
-      "options": ["Identity", "Tenant", "User", "Camp"]
+      "options": [
+        "Identity", "Tenant", "User", "Compliance",
+        "Camp", "Messaging", "Calling", "Media", "Notification",
+        "Billing", "Payment"
+      ]
     },
     {
       "id": "migrationName",
       "type": "promptString",
       "description": "Naam van de migratie (bv. AddCampDates)"
+    },
+    {
+      "id": "flutterDevice",
+      "type": "pickString",
+      "description": "Op welk apparaat?",
+      "options": [
+        { "label": "Android-telefoon (USB)", "value": "android-usb" },
+        { "label": "Android-emulator (moet al draaien)", "value": "emulator" },
+        { "label": "Chrome (web)", "value": "chrome" },
+        { "label": "Edge (web)", "value": "edge" },
+        { "label": "Windows (desktop)", "value": "windows" },
+        { "label": "macOS (desktop, alleen op Mac)", "value": "macos" },
+        { "label": "iOS-simulator (alleen op Mac)", "value": "iPhone" }
+      ]
     }
   ],
   "tasks": [
@@ -20,6 +43,14 @@
       "command": "dotnet build KampConnect.slnx",
       "options": { "cwd": "${workspaceFolder}/backend" },
       "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "backend: build service (kies)",
+      "type": "shell",
+      "command": "dotnet build $(find . -path '*KampConnect.${input:service}.Service/KampConnect.${input:service}.Service.csproj' -not -path '*/obj/*' | head -1)",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "group": "build",
       "problemMatcher": "$msCompile"
     },
     {
@@ -122,6 +153,58 @@
       "label": "dev: backend + dashboard + web",
       "dependsOn": ["backend: run AppHost (Aspire)", "dashboard: dev", "web: dev"],
       "dependsOrder": "parallel",
+      "problemMatcher": []
+    },
+    {
+      "label": "mobile: pub get",
+      "type": "shell",
+      "command": "flutter pub get",
+      "options": { "cwd": "${workspaceFolder}/apps/mobile" },
+      "problemMatcher": []
+    },
+    {
+      "label": "mobile: devices",
+      "type": "shell",
+      "command": "flutter devices && flutter emulators",
+      "options": { "cwd": "${workspaceFolder}/apps/mobile" },
+      "problemMatcher": []
+    },
+    {
+      "label": "mobile: start Android-emulator",
+      "type": "shell",
+      "command": "AVD=$(flutter emulators | grep '• android' | head -1 | awk '{print $1}'); if [ -z \"$AVD\" ]; then echo 'Geen Android-emulator gevonden (maak er een in Android Studio > Device Manager)'; exit 1; fi; flutter emulators --launch \"$AVD\"",
+      "options": { "cwd": "${workspaceFolder}/apps/mobile" },
+      "problemMatcher": []
+    },
+    {
+      "label": "mobile: run (kies apparaat)",
+      "type": "shell",
+      "command": "D='${input:flutterDevice}'; if [ \"$D\" = android-usb ]; then D=$(flutter devices --machine 2>/dev/null | node -e \"const d=JSON.parse(require('fs').readFileSync(0,'utf8')).find(x=>x.targetPlatform.startsWith('android')&&!x.emulator);if(d)console.log(d.id)\"); if [ -z \"$D\" ]; then echo 'Geen Android-telefoon gevonden. Staat USB-foutopsporing aan en heb je toegestaan op de telefoon?'; exit 1; fi; fi; flutter run -d \"$D\"",
+      "options": { "cwd": "${workspaceFolder}/apps/mobile" },
+      "presentation": { "focus": true, "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "mobile: run op Android-emulator",
+      "type": "shell",
+      "command": "echo 'Wachten tot de emulator opgestart is...'; until flutter devices | grep -q 'emulator-'; do sleep 3; done; flutter run -d emulator",
+      "options": { "cwd": "${workspaceFolder}/apps/mobile" },
+      "dependsOn": ["mobile: start Android-emulator"],
+      "presentation": { "focus": true, "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "mobile: analyze",
+      "type": "shell",
+      "command": "flutter analyze",
+      "options": { "cwd": "${workspaceFolder}/apps/mobile" },
+      "problemMatcher": []
+    },
+    {
+      "label": "mobile: test",
+      "type": "shell",
+      "command": "flutter test",
+      "options": { "cwd": "${workspaceFolder}/apps/mobile" },
       "problemMatcher": []
     }
   ]

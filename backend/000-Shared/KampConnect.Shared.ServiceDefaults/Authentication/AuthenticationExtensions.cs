@@ -45,6 +45,20 @@ public static class AuthenticationExtensions
                         {
                             options.Authority = builder.Configuration["Authentication:Authority"];
                             options.Audience = builder.Configuration["Authentication:Audience"];
+                            options.Events = new JwtBearerEvents
+                            {
+                                OnMessageReceived = context =>
+                                {
+                                    var accessToken = context.Request.Query["access_token"].ToString();
+
+                                    if (!string.IsNullOrEmpty(accessToken) && context.Request.Path.StartsWithSegments("/hubs"))
+                                    {
+                                        context.Token = accessToken;
+                                    }
+
+                                    return Task.CompletedTask;
+                                }
+                            };
                             options.MapInboundClaims = false;
                         });
         return builder;

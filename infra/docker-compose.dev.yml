@@ -9,7 +9,7 @@ services:
       ACCEPT_EULA: "Y"
       MSSQL_SA_PASSWORD: ${SQLSERVER_SA_PASSWORD}
     ports:
-      - "1433:1433"
+      - "1434:1433" # 1434 omdat poort 1433 lokaal al door een andere SQL Server gebruikt wordt
     volumes:
       - sqlserver-data:/var/opt/mssql
     restart: unless-stopped
@@ -21,7 +21,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "5433:5432" # 5433 omdat poort 5432 lokaal al door een andere Postgres gebruikt wordt
+      - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     restart: unless-stopped

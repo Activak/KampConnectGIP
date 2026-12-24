@@ -1,0 +1,302 @@
+{
+  "info": {
+    "_postman_id": "d2b6e4a8-3f1c-4d75-8a9e-kcmessagingcol01",
+    "name": "KampConnect Messaging Service",
+    "description": "Requests voor de Messaging-service (SignalR-hub /hubs/chat).\n\n1. Importeer deze collectie en de environment uit backend/postman.\n2. Start de Identity-service en de Messaging-service.\n3. Selecteer de environment \"KampConnect - Local\" in Postman.\n4. Zet tenantId in de environment op een organisatie waar je testgebruiker lid van is.\n5. Haal een token op via de collectie > tabblad Authorization > \"Get New Access Token\".",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "grant_type",
+        "value": "authorization_code_with_pkce",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "{{identityHost}}/oauth2/authorize?tenant_id={{tenantId}}",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "{{identityHost}}/oauth2/token",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "{{clientId}}",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "{{scope}}",
+        "type": "string"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "{{callbackUrl}}",
+        "type": "string"
+      },
+      {
+        "key": "challengeAlgorithm",
+        "value": "S256",
+        "type": "string"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "body",
+        "type": "string"
+      },
+      {
+        "key": "tokenName",
+        "value": "KampConnect Messaging",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "ChatHub - negotiate",
+      "item": [
+        {
+          "name": "Negotiate (zonder token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Zonder token: 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{messagingHost}}/hubs/chat/negotiate?negotiateVersion=1",
+              "host": [
+                "{{messagingHost}}"
+              ],
+              "path": [
+                "hubs",
+                "chat",
+                "negotiate"
+              ],
+              "query": [
+                {
+                  "key": "negotiateVersion",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Zonder token mag niemand met de hub verbinden."
+          }
+        },
+        {
+          "name": "Negotiate (token zonder tenant)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Token zonder tenant_id: 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "oauth2",
+              "oauth2": [
+                {
+                  "key": "grant_type",
+                  "value": "authorization_code_with_pkce",
+                  "type": "string"
+                },
+                {
+                  "key": "authUrl",
+                  "value": "{{identityHost}}/oauth2/authorize",
+                  "type": "string"
+                },
+                {
+                  "key": "accessTokenUrl",
+                  "value": "{{identityHost}}/oauth2/token",
+                  "type": "string"
+                },
+                {
+                  "key": "clientId",
+                  "value": "{{clientId}}",
+                  "type": "string"
+                },
+                {
+                  "key": "scope",
+                  "value": "{{scope}}",
+                  "type": "string"
+                },
+                {
+                  "key": "redirect_uri",
+                  "value": "{{callbackUrl}}",
+                  "type": "string"
+                },
+                {
+                  "key": "challengeAlgorithm",
+                  "value": "S256",
+                  "type": "string"
+                },
+                {
+                  "key": "addTokenTo",
+                  "value": "header",
+                  "type": "string"
+                },
+                {
+                  "key": "client_authentication",
+                  "value": "body",
+                  "type": "string"
+                },
+                {
+                  "key": "tokenName",
+                  "value": "KampConnect zonder tenant",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{messagingHost}}/hubs/chat/negotiate?negotiateVersion=1",
+              "host": [
+                "{{messagingHost}}"
+              ],
+              "path": [
+                "hubs",
+                "chat",
+                "negotiate"
+              ],
+              "query": [
+                {
+                  "key": "negotiateVersion",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Dit request heeft een eigen token: haal het op via het tabblad Authorization van dit request. Er wordt geen tenant_id gevraagd, dus de policy RequiresTenant weigert."
+          }
+        },
+        {
+          "name": "Negotiate (met tenant)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Met tenant-token: 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Body bevat een connectionToken en WebSockets', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.connectionToken).to.be.a('string').and.not.empty;",
+                  "    pm.expect(body.availableTransports.map(t => t.transport)).to.include('WebSockets');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{messagingHost}}/hubs/chat/negotiate?negotiateVersion=1",
+              "host": [
+                "{{messagingHost}}"
+              ],
+              "path": [
+                "hubs",
+                "chat",
+                "negotiate"
+              ],
+              "query": [
+                {
+                  "key": "negotiateVersion",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Gebruikt de OAuth2-instellingen van de collectie. Vraagt een token met tenant_id = {{tenantId}}."
+          }
+        },
+        {
+          "name": "Negotiate (met bewaarde accessToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Met tenant-token: 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Body bevat een connectionToken en WebSockets', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.connectionToken).to.be.a('string').and.not.empty;",
+                  "    pm.expect(body.availableTransports.map(t => t.transport)).to.include('WebSockets');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{messagingHost}}/hubs/chat/negotiate?negotiateVersion=1",
+              "host": [
+                "{{messagingHost}}"
+              ],
+              "path": [
+                "hubs",
+                "chat",
+                "negotiate"
+              ],
+              "query": [
+                {
+                  "key": "negotiateVersion",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Plak een access token met tenant_id in de environment-variabele {{accessToken}}."
+          }
+        }
+      ]
+    }
+  ]
+}
