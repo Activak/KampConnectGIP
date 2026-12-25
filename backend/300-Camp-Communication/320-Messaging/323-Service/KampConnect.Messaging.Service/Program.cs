@@ -13,6 +13,10 @@ builder.Services.AddDbContext<KampConnectMessagingDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("kampconnect_messaging"));
 });
 
+builder.Services.AddMessagingData();
+
+builder.Services.AddMessagingBusiness();
+
 // Add authentication
 builder.AddKampConnectJwtAuthentication();
 

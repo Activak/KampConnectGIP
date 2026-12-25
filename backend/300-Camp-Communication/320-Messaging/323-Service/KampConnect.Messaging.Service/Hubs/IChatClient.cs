@@ -1,6 +1,8 @@
+using KampConnect.Messaging.Business.Contracts.ClassTypes.Dtos;
+
 namespace KampConnect.Messaging.Service.Hubs;
 
 public interface IChatClient
 {
-    Task Pong(string message);
+    public Task MessageReceived(MessageDto message);
 }
