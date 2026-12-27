@@ -1,0 +1,196 @@
+{
+  "info": {
+    "_postman_id": "a4c81f37-6b2e-4e90-9d15-kccampcollect01",
+    "name": "KampConnect Camp Service",
+    "description": "Requests voor de Camp-service.\n\n1. Importeer deze collectie en de environment uit backend/postman.\n2. Start de Camp-service (http://localhost:5041).\n3. Selecteer de environment \"KampConnect - Local\" in Postman.\n4. Zet campCode in de environment op een geldige kampcode voor ouders van een gepubliceerd kamp.\n\nMax. 10 pogingen per minuut op /api/join: te vaak na elkaar geeft 429.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Kampcode (join)",
+      "item": [
+        {
+          "name": "Kamp bekijken (zonder token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('campCode is ingevuld in de environment', function () {",
+                  "    pm.expect(pm.environment.get('campCode'), 'Vul campCode in met een geldige kampcode').to.be.a('string').and.not.empty;",
+                  "});",
+                  "",
+                  "pm.test('Zonder token: 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Body bevat de basisgegevens van het kamp', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.include.keys('campId', 'campName', 'startDate', 'endDate');",
+                  "});",
+                  "",
+                  "pm.test('Body bevat geen groepen of deelnemers', function () {",
+                  "    pm.expect(pm.response.json()).to.not.have.any.keys('groups', 'participants');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{campHost}}/api/join/{{campCode}}",
+              "host": [
+                "{{campHost}}"
+              ],
+              "path": [
+                "api",
+                "join",
+                "{{campCode}}"
+              ]
+            },
+            "description": "Iedereen met een geldige kampcode mag zien voor welk kamp ze dient. Zet campCode in de environment."
+          }
+        },
+        {
+          "name": "Kamp bekijken (kleine letters en streepje)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const code = pm.environment.get('campCode') || '';",
+                  "pm.variables.set('typedCampCode', (code.slice(0, 4) + '-' + code.slice(4)).toLowerCase());"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('campCode is ingevuld in de environment', function () {",
+                  "    pm.expect(pm.environment.get('campCode'), 'Vul campCode in met een geldige kampcode').to.be.a('string').and.not.empty;",
+                  "});",
+                  "",
+                  "pm.test('Zonder token: 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{campHost}}/api/join/{{typedCampCode}}",
+              "host": [
+                "{{campHost}}"
+              ],
+              "path": [
+                "api",
+                "join",
+                "{{typedCampCode}}"
+              ]
+            },
+            "description": "Zelfde code, maar zoals iemand ze overtypt (k7rm-4qxp). De backend schoont ze op."
+          }
+        },
+        {
+          "name": "Kamp bekijken (onbekende code)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Onbekende code: 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{campHost}}/api/join/AAAAAAAA",
+              "host": [
+                "{{campHost}}"
+              ],
+              "path": [
+                "api",
+                "join",
+                "AAAAAAAA"
+              ]
+            },
+            "description": "Een onbekende code geeft 404, net als een verlopen of ingetrokken code: we verraden niet waarom."
+          }
+        },
+        {
+          "name": "Aanvraag doen (zonder token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Zonder token: 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"childUserId\": \"00000000-0000-0000-0000-000000000001\",\n  \"childFirstName\": \"Test\",\n  \"childLastName\": \"Kind\",\n  \"childBirthDate\": \"2016-05-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{campHost}}/api/join/{{campCode}}",
+              "host": [
+                "{{campHost}}"
+              ],
+              "path": [
+                "api",
+                "join",
+                "{{campCode}}"
+              ]
+            },
+            "description": "Inschrijven blijft beveiligd: zonder token altijd 401."
+          }
+        }
+      ]
+    }
+  ]
+}

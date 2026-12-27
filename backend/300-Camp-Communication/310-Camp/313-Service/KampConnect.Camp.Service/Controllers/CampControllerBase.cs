@@ -44,6 +44,15 @@ public abstract class CampControllerBase : ControllerBase
         return result.Succeeded ? onSuccess(result) : ToError(result);
     }
 
+    // Zonder ingelogde gebruiker: enkel voor anonieme acties zoals het ophalen van een preview van een kampcode
+    protected async Task<IActionResult> ExecuteAnonymous<TResult>(
+        Func<Task<TResult>> action, Func<TResult, IActionResult> onSuccess)
+        where TResult : ICampResult
+    {
+        var result = await action();
+        return result.Succeeded ? onSuccess(result) : ToError(result);
+    }
+
     // Fouten volgens RFC 7807 (Problem Details), zoals in de OpenAPI
     private IActionResult ToError(ICampResult result) => result.Error switch
     {

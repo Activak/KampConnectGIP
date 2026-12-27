@@ -21,9 +21,10 @@ public class JoinController(IJoinRequestService joinRequestService) : CampContro
     public const string JoinRateLimitPolicy = "camp-join";
 
     #region Join
+    [AllowAnonymous]
     [HttpGet]
     public Task<IActionResult> GetInvitePreview(string code, CancellationToken ct = default) =>
-        ExecuteWithoutTenant(_ => joinRequestService.GetInvitePreviewAsync(code, ct), r => Ok(r.Preview));
+        ExecuteAnonymous(() => joinRequestService.GetInvitePreviewAsync(code, ct), r => Ok(r.Preview));
 
     [HttpPost]
     public Task<IActionResult> RequestJoin(string code, JoinRequestCreate request, CancellationToken ct = default) =>

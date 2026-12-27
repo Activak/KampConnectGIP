@@ -12,6 +12,9 @@ abstract final class AppColors {
   static const Color ink2 = Color(0xFF525C56);
   
   /// Kleur voor lijnen
+  static const Color line = Color(0xFFE5EBE2);
+  
+  /// Kleur voor lijnen 2
   static const Color line2 = Color(0xFFD6DCD4);
 
   /// Achtergrond van zachte (secundaire) knoppen.

@@ -30,6 +30,15 @@ abstract final class AppTextStyles {
     color: AppColors.ink
   );
 
+  /// Body semi bold
+  static const TextStyle bodySemiBold = TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+    height: 1.35,
+    color: AppColors.ink
+  );
+
   /// Knoppen op het scherm
   static const TextStyle button = TextStyle(
     fontFamily: 'PlusJakartaSans',
