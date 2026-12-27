@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.SignalR;
 namespace KampConnect.Messaging.Service.Hubs;
 
 [Authorize(Policy = AuthorizationConstants.RequiresTenantPolicy)]
-public class ChatHub(IMessageService messageService): Hub<IChatClient>
+public class ChatHub(IMessageService messageService, ChatNotifier chatNotifier): Hub<IChatClient>
 {
     private MessagingUserContext GetUserContext()
     {
@@ -50,16 +50,7 @@ public class ChatHub(IMessageService messageService): Hub<IChatClient>
             throw new HubException($"Failed to send message: {result.Error}");
         }
 
-        var ids = result.RecipientUserIds?.Where(userId => userId != userContext.UserId)
-                                          .Select(userId => ChatGroups.ForUser(userContext.TenantId, userId))
-                                          .ToList();
-
-        if (ids is not null && ids.Any())
-        {
-            await Clients.Groups(ids).MessageReceived(result.Message!);
-        }
-
-        await Clients.OthersInGroup(ChatGroups.ForUser(userContext.TenantId, userContext.UserId)).MessageReceived(result.Message!);
+        await chatNotifier.MessageSentAsync(userContext, result, Context.ConnectionId);
 
         return result.Message!;
     }

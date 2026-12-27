@@ -1,4 +1,5 @@
 using KampConnect.Messaging.Data.Entity.Conversations;
+using KampConnect.Messaging.Data.Entity.Memberships;
 using KampConnect.Messaging.Data.Entity.Messages;
 using Microsoft.EntityFrameworkCore;
 using KampConnect.Messaging.Data.Entity.Messaging;
@@ -16,6 +17,12 @@ public class KampConnectMessagingDbContext(
     public DbSet<Message> Messages { get; set; }
 
     public DbSet<ProcessedEvent> ProcessedEvents { get; set; }
+
+    public DbSet<CampStaff> CampStaff { get; set; }
+
+    public DbSet<CampParticipant> CampParticipants { get; set; }
+
+    public DbSet<CampGuardian> CampGuardians { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -87,6 +94,31 @@ public class KampConnectMessagingDbContext(
             entity.Property(e => e.event_id).ValueGeneratedNever();
             entity.Property(e => e.event_name).IsRequired().HasMaxLength(100);
             entity.Property(e => e.processed_at).IsRequired();
+        });
+
+        // Configure the CampStaff entity (de id's komen uit Camp, nooit zelf genereren)
+        modelBuilder.Entity<CampStaff>(entity =>
+        {
+            entity.HasKey(e => e.staff_assignment_id);
+            entity.Property(e => e.staff_assignment_id).ValueGeneratedNever();
+            entity.HasIndex(e => e.camp_id);
+            entity.HasIndex(e => e.staff_user_id);
+        });
+
+        // Configure the CampParticipant entity
+        modelBuilder.Entity<CampParticipant>(entity =>
+        {
+            entity.HasKey(e => e.participant_id);
+            entity.Property(e => e.participant_id).ValueGeneratedNever();
+            entity.HasIndex(e => e.camp_id);
+        });
+
+        // Configure the CampGuardian entity
+        modelBuilder.Entity<CampGuardian>(entity =>
+        {
+            entity.HasKey(e => new { e.participant_id, e.guardian_user_id });
+            entity.HasIndex(e => e.camp_id);
+            entity.HasIndex(e => e.guardian_user_id);
         });
     }
 }

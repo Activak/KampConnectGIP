@@ -72,7 +72,7 @@ builder.Services.AddScoped<TenantRedirectUriRegistrar>();
 builder.Services.AddHostedService<TenantRedirectUriSync>();
 // TODO: buiten Development een echte SMTP-implementatie registreren.
 builder.Services.AddSingleton<IIdentityMailSender, LoggingMailSender>();
-builder.AddKampConnectMessaging(typeof(TenantCreatedConsumer).Assembly); // MassTransit + RabbitMQ
+builder.AddKampConnectMessaging(null, typeof(TenantCreatedConsumer).Assembly); // MassTransit + RabbitMQ
 
 // -------------------------------------------------------------------------------------
 // 4. Web: controllers (API + OAuth-endpoints), Razor Pages (loginpagina), ProblemDetails

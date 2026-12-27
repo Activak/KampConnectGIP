@@ -9,6 +9,8 @@ public interface IMessageRepository
 {
     public Task<List<Message>> GetMessagesAsync(Guid conversationId,  Guid? beforeMessageId, int limit, CancellationToken ct = default);
 
+    public Task<Message?> GetMessageByIdAsync(Guid conversationId, Guid messageId, CancellationToken ct = default);
+
     public void Add(Message message);
 
     public Task SaveChangesAsync(CancellationToken ct = default);

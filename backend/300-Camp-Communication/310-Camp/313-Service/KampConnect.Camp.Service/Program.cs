@@ -49,7 +49,7 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
 });
 
-builder.AddKampConnectMessaging(typeof(Program).Assembly);
+builder.AddKampConnectMessaging(null, typeof(Program).Assembly);
 
 builder.Services.AddKampConnectCors(builder.Configuration);
 

@@ -106,6 +106,88 @@ namespace KampConnect.Messaging.Data.Context.Migrations
                     b.ToTable("msg_conversation_participant", "messaging");
                 });
 
+            modelBuilder.Entity("KampConnect.Messaging.Data.Entity.Memberships.CampGuardian", b =>
+                {
+                    b.Property<Guid>("participant_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("guardian_user_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("camp_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("tenant_id")
+                        .HasColumnType("integer");
+
+                    b.HasKey("participant_id", "guardian_user_id");
+
+                    b.HasIndex("camp_id");
+
+                    b.HasIndex("guardian_user_id");
+
+                    b.ToTable("msg_camp_guardian", "messaging");
+                });
+
+            modelBuilder.Entity("KampConnect.Messaging.Data.Entity.Memberships.CampParticipant", b =>
+                {
+                    b.Property<Guid>("participant_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("camp_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("child_user_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("group_changed_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("group_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("is_active")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("tenant_id")
+                        .HasColumnType("integer");
+
+                    b.HasKey("participant_id");
+
+                    b.HasIndex("camp_id");
+
+                    b.ToTable("msg_camp_participant", "messaging");
+                });
+
+            modelBuilder.Entity("KampConnect.Messaging.Data.Entity.Memberships.CampStaff", b =>
+                {
+                    b.Property<Guid>("staff_assignment_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("camp_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("group_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("is_active")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("staff_user_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("tenant_id")
+                        .HasColumnType("integer");
+
+                    b.HasKey("staff_assignment_id");
+
+                    b.HasIndex("camp_id");
+
+                    b.HasIndex("staff_user_id");
+
+                    b.ToTable("msg_camp_staff", "messaging");
+                });
+
             modelBuilder.Entity("KampConnect.Messaging.Data.Entity.Messages.Message", b =>
                 {
                     b.Property<Guid>("message_id")

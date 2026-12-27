@@ -10,6 +10,8 @@ public static class MessagingDataEx
         services.AddScoped<IConversationRepository, ConversationRepository>();
         services.AddScoped<IMessageRepository, MessageRepository>();
         services.AddScoped<IProcessedEventRepository, ProcessedEventRepository>();
+        services.AddScoped<ICampMembershipRepository, CampMembershipRepository>();
+        services.AddScoped<IMessagingLock, MessagingLock>();
         
         return services;
     }

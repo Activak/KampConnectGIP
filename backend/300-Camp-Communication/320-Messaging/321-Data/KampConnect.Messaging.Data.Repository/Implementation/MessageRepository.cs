@@ -9,6 +9,11 @@ public class MessageRepository(KampConnectMessagingDbContext context) : IMessage
 {
     public void Add(Message message) => context.Messages.Add(message);
 
+    public Task<Message?> GetMessageByIdAsync(Guid conversationId, Guid messageId, CancellationToken ct = default) =>
+        context.Messages
+            .AsNoTracking()
+            .FirstOrDefaultAsync(m => m.message_id == messageId && m.conversation_id == conversationId, ct);
+
     public async Task<List<Message>> GetMessagesAsync(Guid conversationId, Guid? beforeMessageId, int limit, CancellationToken ct = default)
     {
         // Basis: alle berichten van dit gesprek (er gaat nog niets naar de database)

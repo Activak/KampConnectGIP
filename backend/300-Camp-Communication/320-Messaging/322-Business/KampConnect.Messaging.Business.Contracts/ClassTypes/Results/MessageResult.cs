@@ -11,7 +11,11 @@ public enum MessagingError
 
     ValidationFailed,
 
-    ConversationNotFound
+    ConversationNotFound,
+
+    MessageNotFound,
+
+    NotInSameCamp
 }
 
 
@@ -21,7 +25,7 @@ public record MessageResult(
     MessageDto? Message = null,
     List<MessageDto>? Messages = null,
     List<Guid>? RecipientUserIds = null,
-    IDictionary<string, string[]>? ValidationErrors = null)
+    IDictionary<string, string[]>? ValidationErrors = null) : IMessagingResult
 {
     public static MessageResult Ok(MessageDto? message = null, List<MessageDto>? messages = null, List<Guid>? recipientUserIds = null) => new(true, Message: message, Messages: messages, RecipientUserIds: recipientUserIds);
 

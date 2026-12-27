@@ -33,7 +33,7 @@ builder.AddKampConnectJwtAuthentication();
 
 builder.Services.AddKampConnectAuthorization();
 
-builder.AddKampConnectMessaging(typeof(Program).Assembly);
+builder.AddKampConnectMessaging(null, typeof(Program).Assembly);
 
 builder.Services.AddKampConnectCors(builder.Configuration);
 
