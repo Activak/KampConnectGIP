@@ -21,6 +21,15 @@ abstract final class AppTextStyles {
     color: AppColors.ink2
   );
 
+  /// Body
+  static const TextStyle bodyLg = TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontSize: 20,
+    fontWeight: FontWeight.w600,
+    height: 1.4,
+    color: AppColors.ink
+  );
+
   /// Knoppen op het scherm
   static const TextStyle button = TextStyle(
     fontFamily: 'PlusJakartaSans',

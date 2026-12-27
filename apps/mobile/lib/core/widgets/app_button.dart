@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/theme/app_text_styles.dart';
@@ -12,7 +11,7 @@ class AppButton extends StatelessWidget {
   });
 
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final bool primary;
 
   @override
@@ -23,12 +22,13 @@ class AppButton extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
-          boxShadow: primary 
+          boxShadow: primary && onPressed != null 
               ? const [
                 BoxShadow(color: Color(0x2E2F7A5C), offset: Offset(0, 2), blurRadius: 6),
                 BoxShadow(color: Color(0x3827634B), offset: Offset(0, 6), blurRadius: 18)
               ]
-              : null
+              : const [
+              ] 
         ),
         child: FilledButton(
           onPressed: onPressed,

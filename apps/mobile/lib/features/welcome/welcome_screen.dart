@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/core/widgets/app_button.dart';
+import 'package:mobile/core/widgets/labeled_divider.dart';
+import 'package:mobile/features/invite/invite_code_screen.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 
@@ -37,21 +39,17 @@ class WelcomeScreen extends StatelessWidget {
               Column(
                 spacing: 10,
                 children: [
-                  AppButton(label: 'Ik heb een uitnodiging', primary: true, onPressed: () {}),
+                  AppButton(
+                    label: 'Ik heb een uitnodiging', 
+                    primary: true, 
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (context) => const InviteCodeScreen()),
+                    )
+                  ),
                   AppButton(label: 'Inloggen', onPressed: () {}),
                 ],
               ),
-              const Row(
-                spacing: 12,
-                children: [
-                  Expanded(child: Divider(color: AppColors.line2, height: 1),),
-                  Text(
-                    'Ga je zelf mee op kamp?',
-                    style: AppTextStyles.caption
-                  ),
-                  Expanded(child: Divider(color: AppColors.line2, height: 1),)
-                ]
-              ),
+              LabeledDivider(label: 'ga je zelf mee op kamp?'),
               AppButton(label: 'Meedoen met een gezinscode', onPressed: () {})
             ],
           ),
