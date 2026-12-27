@@ -1,0 +1,40 @@
+import 'package:material_ui/material_ui.dart';
+import 'app_colors.dart';
+
+abstract final class AppTextStyles {
+  /// Grote titel bovenaan een scherm
+  static const TextStyle headingLg = TextStyle(
+    fontFamily: 'BricolageGrotesque',
+    fontSize: 30,
+    fontWeight: FontWeight.w700,
+    height: 1.05,
+    letterSpacing: -0.3,
+    color: AppColors.ink,
+  );
+
+  /// Ondertitels
+  static const TextStyle bodySm = TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontSize: 14,
+    fontWeight: FontWeight.w400,
+    height: 1.4,
+    color: AppColors.ink2
+  );
+
+  /// Knoppen op het scherm
+  static const TextStyle button = TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    height: 1.4,
+  );
+
+  /// Kleine teksten
+  static const TextStyle caption = TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+    height: 1.4,
+    color: AppColors.ink2
+  );
+}

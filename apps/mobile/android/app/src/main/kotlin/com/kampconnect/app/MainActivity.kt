@@ -1,4 +1,4 @@
-package com.example.mobile
+package com.kampconnect.app
 
 import io.flutter.embedding.android.FlutterActivity
 
