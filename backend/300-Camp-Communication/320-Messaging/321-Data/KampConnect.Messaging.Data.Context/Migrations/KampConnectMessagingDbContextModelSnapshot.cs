@@ -31,6 +31,10 @@ namespace KampConnect.Messaging.Data.Context.Migrations
                     b.Property<Guid?>("camp_id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("conversation_audience")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<string>("conversation_type")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -55,6 +59,12 @@ namespace KampConnect.Messaging.Data.Context.Migrations
                     b.HasKey("conversation_id");
 
                     b.HasIndex("tenant_id", "camp_id");
+
+                    b.HasIndex("camp_id", "group_id", "conversation_audience")
+                        .IsUnique()
+                        .HasFilter("\"conversation_audience\" IS NOT NULL");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("camp_id", "group_id", "conversation_audience"), false);
 
                     b.ToTable("msg_conversation", "messaging");
                 });
