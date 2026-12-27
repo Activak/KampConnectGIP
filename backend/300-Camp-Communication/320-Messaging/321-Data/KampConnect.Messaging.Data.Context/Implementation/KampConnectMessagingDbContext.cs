@@ -1,6 +1,7 @@
 using KampConnect.Messaging.Data.Entity.Conversations;
 using KampConnect.Messaging.Data.Entity.Messages;
 using Microsoft.EntityFrameworkCore;
+using KampConnect.Messaging.Data.Entity.Messaging;
 
 namespace KampConnect.Messaging.Data.Context.Implementation;
 
@@ -14,6 +15,8 @@ public class KampConnectMessagingDbContext(
 
     public DbSet<Message> Messages { get; set; }
 
+    public DbSet<ProcessedEvent> ProcessedEvents { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -24,11 +27,16 @@ public class KampConnectMessagingDbContext(
             entity.HasKey(e => e.conversation_id);
             entity.Property(e => e.tenant_id).IsRequired();
             entity.Property(e => e.conversation_type).IsRequired().HasConversion<string>().HasMaxLength(50);
+            entity.Property(e => e.conversation_audience).HasConversion<string>().HasMaxLength(50);
             entity.Property(e => e.title).HasMaxLength(150);
             entity.Property(e => e.created_at).IsRequired();
 
             // Gesprekken van een organisatie opvragen, eventueel per kamp
             entity.HasIndex(e => new { e.tenant_id, e.camp_id });
+            entity.HasIndex(e => new {e.camp_id, e.group_id, e.conversation_audience})
+                  .IsUnique()
+                  .AreNullsDistinct(false)
+                  .HasFilter("\"conversation_audience\" IS NOT NULL");
         });
 
         // Configure the ConversationParticipant entity
@@ -70,6 +78,15 @@ public class KampConnectMessagingDbContext(
                   .WithMany(c => c.Messages)
                   .HasForeignKey(e => e.conversation_id)
                   .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Configure the ProcessedEvent entity
+        modelBuilder.Entity<ProcessedEvent>(entity =>
+        {
+            entity.HasKey(e => e.event_id);
+            entity.Property(e => e.event_id).ValueGeneratedNever();
+            entity.Property(e => e.event_name).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.processed_at).IsRequired();
         });
     }
 }

@@ -9,6 +9,8 @@ public static class MessagingDataEx
     {
         services.AddScoped<IConversationRepository, ConversationRepository>();
         services.AddScoped<IMessageRepository, MessageRepository>();
+        services.AddScoped<IProcessedEventRepository, ProcessedEventRepository>();
+        
         return services;
     }
 }

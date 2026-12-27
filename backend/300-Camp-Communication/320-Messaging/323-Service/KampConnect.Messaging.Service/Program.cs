@@ -1,6 +1,7 @@
 using KampConnect.Messaging.Data.Context.Implementation;
 using KampConnect.Messaging.Service.Hubs;
 using KampConnect.Shared.ServiceDefaults.Authentication;
+using KampConnect.Shared.ServiceDefaults.Messaging;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,6 +23,9 @@ builder.AddKampConnectJwtAuthentication();
 
 // Add authorization
 builder.Services.AddKampConnectAuthorization();
+
+// Add messaging bus
+builder.AddKampConnectMessaging(typeof(Program).Assembly);
 
 // Add SignalR
 builder.Services.AddSignalR();

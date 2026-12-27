@@ -16,5 +16,6 @@
     <ProjectReference Include="..\..\321-Data\KampConnect.Messaging.Data.Context\KampConnect.Messaging.Data.Context.csproj" />
     <ProjectReference Include="..\..\..\..\000-Shared\KampConnect.Shared.ServiceDefaults\KampConnect.Shared.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\..\..\000-Shared\KampConnect.Shared.Contracts\KampConnect.Shared.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\..\000-Shared\KampConnect.Shared.Messaging.Contracts\KampConnect.Shared.Messaging.Contracts.csproj" />
   </ItemGroup>
 </Project>

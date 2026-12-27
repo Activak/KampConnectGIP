@@ -129,6 +129,24 @@ namespace KampConnect.Messaging.Data.Context.Migrations
                     b.ToTable("msg_message", "messaging");
                 });
 
+            modelBuilder.Entity("KampConnect.Messaging.Data.Entity.Messaging.ProcessedEvent", b =>
+                {
+                    b.Property<Guid>("event_id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("event_name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("processed_at")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("event_id");
+
+                    b.ToTable("msg_processed_event", "messaging");
+                });
+
             modelBuilder.Entity("KampConnect.Messaging.Data.Entity.Conversations.ConversationParticipant", b =>
                 {
                     b.HasOne("KampConnect.Messaging.Data.Entity.Conversations.Conversation", "Conversation")

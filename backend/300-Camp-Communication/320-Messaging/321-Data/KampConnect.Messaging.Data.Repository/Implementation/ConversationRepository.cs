@@ -7,6 +7,9 @@ namespace KampConnect.Messaging.Data.Repository.Implementation;
 
 public class ConversationRepository(KampConnectMessagingDbContext context) : IConversationRepository
 {
+    public void AddConversation(Conversation conversation) =>
+        context.Conversations.Add(conversation);
+
     public Task<List<Guid>> GetActiveParticipantIdsAsync(int tenantId, Guid conversationId, CancellationToken ct = default) =>
         context.ConversationParticipants
             .AsNoTracking()

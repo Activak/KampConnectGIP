@@ -19,6 +19,8 @@ public class Conversation
     [Required]
     public required ConversationType conversation_type { get; set; }
 
+    public ConversationAudience? conversation_audience { get; set; }
+
     public Guid? camp_id { get; set; }
 
     public Guid? group_id { get; set; }

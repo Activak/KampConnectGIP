@@ -12,6 +12,8 @@ public interface IConversationRepository
 
     public Task<List<Conversation>>  GetConversationsByUserIdAsync(int tenantId, Guid userId, CancellationToken ct = default);
 
+    public void AddConversation(Conversation conversation);
+
     public Task SaveChangesAsync(CancellationToken ct = default);
 }
 
