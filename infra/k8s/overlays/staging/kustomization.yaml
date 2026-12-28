@@ -62,6 +62,12 @@ images:
   - name: kampconnect/camp-migrations
     newName: ghcr.io/xvn09/kampconnect-camp-migrations
     newTag: staging
+  - name: kampconnect/messaging
+    newName: ghcr.io/xvn09/kampconnect-messaging
+    newTag: staging
+  - name: kampconnect/messaging-migrations
+    newName: ghcr.io/xvn09/kampconnect-messaging-migrations
+    newTag: staging
 
 configMapGenerator:
   - name: identity-config
@@ -78,6 +84,8 @@ configMapGenerator:
     envs: [config/user.env]
   - name: camp-config
     envs: [config/camp.env]
+  - name: messaging-config
+    envs: [config/messaging.env]
 
 # Alles onder secrets/ wordt door init-staging.sh gemaakt en staat NIET in git.
 secretGenerator:
