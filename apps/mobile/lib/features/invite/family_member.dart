@@ -3,20 +3,23 @@ class FamilyMember {
     required this.userId,
     required this.firstName,
     required this.lastName,
-    required this.isActiveChild,
+    required this.roleType,
+    required this.status,
   });
 
   final String userId;
   final String firstName;
   final String lastName;
-  final bool isActiveChild;
+  final int roleType;
+  final int status;
 
-  get isActive => isActiveChild;
+  bool get isActiveChild => roleType == 2 && status == 2;
 
   factory FamilyMember.fromJson(Map<String, dynamic> json) => FamilyMember(
     userId: json['userId'] as String,
     firstName: json['firstName'] as String,
     lastName: json['lastName'] as String,
-    isActiveChild: json['isActiveChild'] as bool,
+    roleType: json['roleType'] as int,
+    status: json['status'] as int,
   );
 }

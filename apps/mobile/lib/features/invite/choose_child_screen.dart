@@ -47,8 +47,12 @@ class _ChooseChildScreenState extends State<ChooseChildScreen> {
                     return Text('Error: ${snapshot.error}');
                   } else if (snapshot.hasData) {
                     final children = snapshot.data!;
+                    if (children.isEmpty) {
+                      return Text('Geen kinderen gevonden');
+                    }
                     return Column(
                       children: children
+                          .where((child) => child.isActiveChild)
                           .map(
                             (child) => ListTile(
                               title: Text(
@@ -59,7 +63,7 @@ class _ChooseChildScreenState extends State<ChooseChildScreen> {
                           .toList(),
                     );
                   } else {
-                    return Text('Geen kinderen gevonden');
+                    return Text('Geen actieve kinderen gevonden');
                   }
                 },
               ),

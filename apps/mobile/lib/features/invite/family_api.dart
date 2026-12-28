@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:material_ui/material_ui.dart';
 import 'package:mobile/core/api_config.dart';
 import 'package:mobile/core/auth/auth_service.dart';
 import 'package:mobile/features/invite/family_member.dart';
@@ -8,19 +9,18 @@ Future<List<FamilyMember>> fetchChildren() async {
   final headers = {'Authorization': 'Bearer ${authService.accessToken}'};
 
   // Haal het gezin van de gebruiker op om het familyId te verkrijgen.
-  final familyResponse = await http
-      .get(Uri.parse('$apiUrl/user/api/family'), headers: headers)
-      .timeout(const Duration(seconds: 10));
+  final List familyResponse =
+      await http
+              .get(Uri.parse('$apiUrl/user/api/family'), headers: headers)
+              .timeout(const Duration(seconds: 10))
+          as List;
 
-  if (familyResponse.statusCode == 404) return [];
-  if (familyResponse.statusCode == 401) {
-    throw Exception('Niet geautoriseerd');
-  }
-  if (familyResponse.statusCode != 200) {
-    throw Exception('Onverwacht antwoord: ${familyResponse.statusCode}');
+  if (familyResponse.isEmpty) {
+    debugPrint('Geen gezin gevonden');
+    return [];
   }
 
-  final familyId = jsonDecode(familyResponse.body)['id'];
+  final familyId = familyResponse.first['familyId'];
 
   // Haal de kinderen van het gezin op.
   final childrenResponse = await http
