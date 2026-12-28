@@ -7,13 +7,14 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile/core/auth/auth_service.dart';
 import 'package:mobile/core/widgets/app_button.dart';
 
 import 'package:mobile/main.dart';
 
 void main() {
   testWidgets('Welkomscherm toont de drie knoppen', (tester) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(session: SessionResult.signedOut));
 
     expect(find.text('Ik heb een uitnodiging'), findsOneWidget);
     expect(find.text('Inloggen'), findsOneWidget);
@@ -21,7 +22,7 @@ void main() {
   });
 
   testWidgets('Uitnodiging opent het codescherm', (tester) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(session: SessionResult.signedOut));
 
     await tester.tap(find.text('Ik heb een uitnodiging'));
     await tester.pumpAndSettle();
@@ -30,7 +31,7 @@ void main() {
   });
 
   testWidgets('Doorgaan werkt pas bij 8 tekens', (tester) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(session: SessionResult.signedOut));
 
     await tester.tap(find.text('Ik heb een uitnodiging'));
     await tester.pumpAndSettle();

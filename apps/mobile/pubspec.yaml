@@ -37,6 +37,8 @@ dependencies:
   material_ui: ^1.14.0
   http: ^1.7.0
   flutter_svg: ^2.6.0
+  flutter_appauth: ^13.3.0
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:

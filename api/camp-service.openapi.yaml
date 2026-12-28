@@ -899,12 +899,13 @@ paths:
       tags:
       - Kampcodes
       summary: Kamp bij een code bekijken
-      description: 'Voor ouders, **zonder** `tenant_id` in het token (de organisatie volgt uit de code). Hoofdletters,
-        spaties en streepjes maken niet uit. Onbekend, vervallen, op, of kamp niet gepubliceerd/afgelopen: altijd
-        404. Max. 10 pogingen per minuut (429).
+      description: 'Zonder login: de app toont het kamp voordat de ouder inlogt (de organisatie volgt uit de code).
+        Hoofdletters, spaties en streepjes maken niet uit. Onbekend, vervallen, op, of kamp niet gepubliceerd/afgelopen:
+        altijd 404. Max. 10 pogingen per minuut per gebruiker, of per IP-adres zonder login (429).
 
 
-        **Rollen:** `guardian`'
+        **Rollen:** geen (anoniem)'
+      security: []
       parameters:
       - name: code
         in: path
@@ -920,10 +921,8 @@ paths:
                 $ref: '#/components/schemas/InvitePreview'
         '404':
           $ref: '#/components/responses/NotFound'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+        '429':
+          description: Te veel pogingen, probeer het binnen een minuut opnieuw
     post:
       tags:
       - Kampcodes

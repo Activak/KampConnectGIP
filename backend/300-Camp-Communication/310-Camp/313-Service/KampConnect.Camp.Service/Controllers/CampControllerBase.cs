@@ -44,7 +44,11 @@ public abstract class CampControllerBase : ControllerBase
         return result.Succeeded ? onSuccess(result) : ToError(result);
     }
 
-    // Zonder ingelogde gebruiker: enkel voor anonieme acties zoals het ophalen van een preview van een kampcode
+    /// <summary>
+    /// Voert een actie uit zonder ingelogde gebruiker of tenant, bv. het kamp bij een kampcode tonen.
+    /// Controleert zelf niets: de actie moet <c>[AllowAnonymous]</c> hebben, en mag enkel gegevens
+    /// teruggeven die iedereen met de code mag zien.
+    /// </summary>
     protected async Task<IActionResult> ExecuteAnonymous<TResult>(
         Func<Task<TResult>> action, Func<TResult, IActionResult> onSuccess)
         where TResult : ICampResult

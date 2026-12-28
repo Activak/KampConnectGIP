@@ -22,6 +22,16 @@
       "description": "Naam van de migratie (bv. AddCampDates)"
     },
     {
+      "id": "apiUrl",
+      "type": "pickString",
+      "description": "Welke backend?",
+      "options": [
+        { "label": "Staging (https://api.staging.kampconnect.be)", "value": "https://api.staging.kampconnect.be" },
+        { "label": "Lokaal (localhost:5246, Android via adb reverse, simulators, desktop)", "value": "http://localhost:5246" }
+      ],
+      "default": "https://api.staging.kampconnect.be"
+    },
+    {
       "id": "flutterDevice",
       "type": "pickString",
       "description": "Op welk apparaat?",
@@ -180,6 +190,14 @@
       "label": "mobile: run (kies apparaat)",
       "type": "shell",
       "command": "D='${input:flutterDevice}'; if [ \"$D\" = android-usb ]; then D=$(flutter devices --machine 2>/dev/null | node -e \"const d=JSON.parse(require('fs').readFileSync(0,'utf8')).find(x=>x.targetPlatform.startsWith('android')&&!x.emulator);if(d)console.log(d.id)\"); if [ -z \"$D\" ]; then echo 'Geen Android-telefoon gevonden. Staat USB-foutopsporing aan en heb je toegestaan op de telefoon?'; exit 1; fi; fi; flutter run -d \"$D\"",
+      "options": { "cwd": "${workspaceFolder}/apps/mobile" },
+      "presentation": { "focus": true, "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "mobile: run (kies uit flutter devices)",
+      "type": "shell",
+      "command": "bash tool/run_device.sh '${input:apiUrl}'",
       "options": { "cwd": "${workspaceFolder}/apps/mobile" },
       "presentation": { "focus": true, "panel": "dedicated" },
       "problemMatcher": []

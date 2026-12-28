@@ -1,4 +1,3 @@
-import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/theme/app_text_styles.dart';
@@ -8,7 +7,7 @@ class CodeBoxes extends StatelessWidget {
     super.key,
     required this.code,
     required this.activeIndex,
-    required this.onBoxTap
+    required this.onBoxTap,
   });
 
   final String code;
@@ -21,7 +20,7 @@ class CodeBoxes extends StatelessWidget {
       spacing: 8,
       children: [
         for (var i = 0; i < 8; i++) ...[
-          if (i == 4) const Text('-', style: AppTextStyles.bodyLg,),
+          if (i == 4) const Text('-', style: AppTextStyles.bodyLg),
           Expanded(
             child: GestureDetector(
               onTap: () => onBoxTap(i),
@@ -31,8 +30,11 @@ class CodeBoxes extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: i == activeIndex ? AppColors.brand600 : AppColors.line2),
-              
+                  border: Border.all(
+                    color: i == activeIndex
+                        ? AppColors.brand600
+                        : AppColors.line2,
+                  ),
                 ),
                 child: Text(
                   i < code.length ? code[i] : '',
@@ -40,9 +42,9 @@ class CodeBoxes extends StatelessWidget {
                 ),
               ),
             ),
-          )
-        ]
+          ),
+        ],
       ],
-     );
+    );
   }
 }
