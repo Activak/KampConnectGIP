@@ -26,3 +26,5 @@ resources:
   - user.yaml
   - camp-migrations-job.yaml
   - camp.yaml
+  - messaging-migrations-job.yaml
+  - messaging.yaml

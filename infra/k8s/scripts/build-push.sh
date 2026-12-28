@@ -36,6 +36,8 @@ SETUP="200-Platform/210-Identity/214-Console Apps/KampConnect.Identity.ClientReg
 TENANT=200-Platform/220-Tenant/223-Service/KampConnect.Tenant.Service/KampConnect.Tenant.Service.csproj
 TENANT_DATA=200-Platform/220-Tenant/221-Data/KampConnect.Tenant.Data.Context/KampConnect.Tenant.Data.Context.csproj
 GATEWAY=100-Gateway/KampConnect.Gateway/KampConnect.Gateway.csproj
+MESSAGING="300-Camp-Communication/320-Messaging/323-Service/KampConnect.Messaging.Service/KampConnect.Messaging.Service.csproj"
+MESSAGING_DATA="300-Camp-Communication/320-Messaging/321-Data/KampConnect.Messaging.Data.Context/KampConnect.Messaging.Data.Context.csproj"
 USER_SVC="200-Platform/230-User/233-Service/KampConnect.User.Service/KampConnect.User.Service.csproj"
 USER_SVC_DATA="200-Platform/230-User/231-Data/KampConnect.User.Data.Context/KampConnect.User.Data.Context.csproj"
 CAMP=300-Camp-Communication/310-Camp/313-Service/KampConnect.Camp.Service/KampConnect.Camp.Service.csproj
@@ -64,12 +66,15 @@ build_one() {
     camp)              build camp "$B" --target app --build-arg PROJECT=$CAMP --build-arg ASSEMBLY=KampConnect.Camp.Service ;;
     camp-migrations)   build camp-migrations "$B" --target migrations --build-arg PROJECT=$CAMP \
                          --build-arg EF_PROJECT=$CAMP_DATA --build-arg EF_STARTUP=$CAMP ;;
+    messaging)         build messaging "$B" --target app --build-arg "PROJECT=$MESSAGING" --build-arg ASSEMBLY=KampConnect.Messaging.Service ;;
+    messaging-migrations) build messaging-migrations "$B" --target migrations --build-arg "PROJECT=$MESSAGING" \
+                         --build-arg "EF_PROJECT=$MESSAGING_DATA" --build-arg "EF_STARTUP=$MESSAGING" ;;
     *) echo "Onbekend image: $1" >&2; exit 1 ;;
   esac
 }
 
 TARGETS=("$@")
-[[ ${#TARGETS[@]} -eq 0 ]] && TARGETS=(identity identity-setup tenant tenant-migrations gateway dashboard web user user-migrations camp camp-migrations)
+[[ ${#TARGETS[@]} -eq 0 ]] && TARGETS=(identity identity-setup tenant tenant-migrations gateway dashboard web user user-migrations camp camp-migrations messaging messaging-migrations)
 for t in "${TARGETS[@]}"; do build_one "$t"; done
 
 echo "✔ Klaar: ${TARGETS[*]} ($SHA)"

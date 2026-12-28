@@ -1,0 +1,75 @@
+# Messaging-service (KampConnect.Messaging.Service). Bereikbaar via de gateway (/messaging/...).
+# Gegenereerd via lab.kampconnect.be/handleiding.html
+apiVersion: v1
+kind: Service
+metadata:
+  name: messaging
+spec:
+  selector:
+    app: messaging
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: messaging
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: messaging
+  template:
+    metadata:
+      labels:
+        app: messaging
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: messaging
+          image: kampconnect/messaging
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: messaging-config
+          env:
+            - name: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+              value: "true"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kampconnect-secrets
+                  key: POSTGRES_PASSWORD
+            - name: ConnectionStrings__kampconnect_messaging
+              value: "Host=postgres;Port=5432;Database=kampconnect_messaging;Username=postgres;Password=$(POSTGRES_PASSWORD)"
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kampconnect-secrets
+                  key: RABBITMQ_PASSWORD
+            - name: ConnectionStrings__messaging
+              value: "amqp://kampconnect:$(RABBITMQ_PASSWORD)@rabbitmq:5672"
+          # Geen /healthz-endpoints: enkel controleren of de poort openstaat.
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 384Mi
