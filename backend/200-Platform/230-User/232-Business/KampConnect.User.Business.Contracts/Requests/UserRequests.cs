@@ -1,3 +1,6 @@
 namespace KampConnect.User.Business.Contracts.Requests;
 
-public record UserCreate(string FirstName, string LastName, string BirthDate, string PreferredLanguage);
+/// <summary>
+/// Profiel aanmaken voor de ingelogde gebruiker. PhoneNumber is optioneel, in internationaal formaat (bv. +32470123456).
+/// </summary>
+public record UserCreate(string FirstName, string LastName, string BirthDate, string PreferredLanguage, string? PhoneNumber = null);

@@ -15,6 +15,7 @@ internal static class UserMapper
                             LastName: user.last_name,
                             BirthDate: user.birth_date.ToString("yyyy-MM-dd"),
                             PreferredLanguage: user.preferred_language,
+                            PhoneNumber: user.phone_number,
                             Status: user.status);
     }
 }

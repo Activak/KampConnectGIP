@@ -27,6 +27,10 @@ public class User
 
     public required string preferred_language { get; set; }
 
+    // E.164 (bv. +32470123456); null voor kinderen
+    [MaxLength(20)]
+    public string? phone_number { get; set; }
+
     public Guid? avatar_file_id { get; set; }
 
     public UserStatus status { get; set; }

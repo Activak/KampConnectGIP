@@ -90,7 +90,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"firstName\": \"Test\",\n  \"lastName\": \"Gebruiker\",\n  \"birthDate\": \"2005-01-01\",\n  \"preferredLanguage\": \"nl\"\n}",
+              "raw": "{\n  \"firstName\": \"Test\",\n  \"lastName\": \"Gebruiker\",\n  \"birthDate\": \"2005-01-01\",\n  \"preferredLanguage\": \"nl\",\n  \"phoneNumber\": \"+32 470 12 34 56\"\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": {

@@ -1,6 +1,7 @@
 using KampConnect.User.Business.Contracts.ClassTypes.Results;
 using KampConnect.User.Business.Contracts.Interfaces;
 using KampConnect.User.Business.Contracts.Requests;
+using KampConnect.User.Business.Logic.Helpers;
 using KampConnect.User.Business.Logic.Mapping;
 using KampConnect.User.Data.Entity.User;
 using KampConnect.User.Data.Interface.Repository;
@@ -27,6 +28,13 @@ public class UserService(IUserRepository userRepository, ILogger<UserService> lo
             return UserResult.Fail(UserError.InvalidBirthDate);
         }
 
+        // Optioneel, maar indien ingevuld moet het een geldig internationaal nummer zijn
+        var phoneNumber = PhoneNumberHelper.Normalize(request.PhoneNumber);
+        if (phoneNumber is not null && !PhoneNumberHelper.IsValid(phoneNumber))
+        {
+            return UserResult.Fail(UserError.InvalidPhoneNumber);
+        }
+
         var now = DateTime.UtcNow;
 
         // Nieuwe user aanmaken
@@ -37,6 +45,7 @@ public class UserService(IUserRepository userRepository, ILogger<UserService> lo
             last_name = request.LastName,
             birth_date = birthDate,
             preferred_language = request.PreferredLanguage,
+            phone_number = phoneNumber,
             status = UserStatus.active,
             created_at = now,
             updated_at = now

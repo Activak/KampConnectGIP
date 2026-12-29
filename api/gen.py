@@ -9,7 +9,8 @@ OUT = os.path.dirname(os.path.abspath(__file__))
 GATEWAY = [{'url': 'https://api.kampconnect.be', 'description': 'Productie (via de API Gateway)'},
            {'url': 'https://localhost:5000', 'description': 'Lokaal (gateway)'}]
 
-# Versie van de specs. Verhoog bij een nieuwe versie; de vorige bestanden blijven staan (zoals bij de databases).
+# Standaardversie van de specs. Verhoog bij een nieuwe versie; de vorige bestanden blijven staan (zoals bij de databases).
+# Eén service apart verhogen kan met spec(..., version=2).
 VERSION = 1
 
 # Nummering en volgorde zoals in de GIP-bundel (map Databases).
@@ -129,14 +130,15 @@ COMMON_DESC = """
 * Tijdstippen zijn UTC in ISO 8601. Fouten volgen RFC 7807 (Problem Details).
 """
 
-def spec(filename, title, desc, tags, paths, schemas, servers=GATEWAY, extra_components=None, common=True):
+def spec(filename, title, desc, tags, paths, schemas, servers=GATEWAY, extra_components=None, common=True, version=None):
+    version = version or VERSION
     comps = copy.deepcopy(COMMON_COMPONENTS)
     comps['schemas'].update(schemas)
     if extra_components:
         for k, v in extra_components.items(): comps.setdefault(k, {}).update(v)
     doc = {
         'openapi': '3.0.0',
-        'info': {'title': f'KampConnect — {title}', 'version': '1.0.0',
+        'info': {'title': f'KampConnect — {title}', 'version': f'{version}.0.0',
                  'description': desc.strip() + ('\n' + COMMON_DESC if common else '')},
         'servers': servers,
         'security': [{'bearerAuth': []}],
@@ -144,11 +146,11 @@ def spec(filename, title, desc, tags, paths, schemas, servers=GATEWAY, extra_com
         'paths': paths,
         'components': comps,
     }
-    path = service_path(filename)
+    path = service_path(filename, version)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:
         f.write(yaml.dump(doc, sort_keys=False, allow_unicode=True, width=110, default_flow_style=False))
-    return filename
+    return filename, version
 
 def ID(name, t='uuid'):
     return P(name, 'path', t)
@@ -252,97 +254,209 @@ functies en wie er lid is. Database: `tnt_*` (PostgreSQL).
 }))
 
 # ═════════════════════════ 03 User ═════════════════════════
-U = 'Profielen'; G = 'Ouder-kindkoppelingen'; C = 'Contacten & adressen'
+# V2: volgt de echte controllers (UserController, AddressController, FamilyController).
+# V1 (profielen + guardian-links) blijft als bestand staan als oorspronkelijk ontwerp.
+U = 'Profiel'; AD = 'Adressen'; FA = 'Families'; FM = 'Gezinsleden'; FI = 'Uitnodigingen'
+
+def IE(values, desc, **kw):
+    """Enum die als getal geserialiseerd wordt (de User Service gebruikt geen JsonStringEnumConverter)."""
+    d = {'type': 'integer', 'format': 'int32', 'enum': list(values), 'description': desc}; d.update(kw); return d
+
+def RESP(o, code, name):
+    """Vervangt of voegt één foutantwoord toe aan een operatie."""
+    o['responses'][code] = {'$ref': '#/components/responses/' + name}; return o
+
+GUARDIAN = '**Toegang:** enkel een **actieve guardian** van deze familie.'
+MEMBER = '**Toegang:** elk **actief lid** van deze familie.'
+
 FILES.append(spec('user-service.openapi.yaml', 'User Service', """
-Wie iemand is binnen een organisatie: profielen, ouder-kindkoppelingen, noodcontacten en adressen.
-Auth bezit de credentials, User bezit de persoon. Een kind is een profiel **zonder** login. Database: `usr_*`.
-""", [(U, 'Profielgegevens'), (G, 'Relaties tussen ouders/voogden en kinderen'), (C, 'Noodcontacten en adressen')], {
-    '/api/users/me': {
-        'get': op(U, 'Mijn profiel', roles=['guardian', 'staff'], ok=('200', R('User'), 'OK')),
-        'patch': op(U, 'Mijn profiel wijzigen', 'Publiceert `user.UserProfileUpdated.v1`.', roles=['guardian', 'staff'],
-                    body=R('UserUpdate'), ok=('200', R('User'), 'OK')),
+Wie iemand is en bij welk gezin die hoort: het eigen profiel, adressen en **families** (gezinnen) met hun leden,
+kinderen en uitnodigingscodes. Auth bezit de credentials, User bezit de persoon. Een kind is een profiel **zonder**
+login (`authUserId` is leeg). Database: `usr_*` (PostgreSQL).
+
+**Algemene afspraken**
+* Alle requests lopen via de API Gateway onder het prefix `/user` (de gateway haalt dat prefix weg)
+  en dragen een `Authorization: Bearer <access token>`.
+* De gebruiker volgt uit de claim `sub` van het token. De User Service gebruikt **geen** `tenant_id`:
+  families en profielen staan los van een organisatie.
+* Enums worden als **getal** teruggegeven (bv. `roleType: 1`). De betekenis staat bij elk schema.
+* Fouten van de business-laag komen terug als `{ "message": <foutcode> }` (zie `FamilyError`, `UserError`, `AddressError`).
+  Validatiefouten volgen RFC 7807 (Problem Details).
+* Tijdstippen zijn UTC in ISO 8601.
+
+**Wijzigingen t.o.v. V1**
+* Ouder-kindkoppelingen (`/api/guardian-links`) zijn vervangen door families (`/api/family`).
+* Profiel- en adrespaden zijn enkelvoud en werken op de ingelogde gebruiker (`/api/user/me`, `/api/address/me`).
+* Zoeken in profielen, profiel wijzigen en noodcontacten zijn (nog) niet gebouwd.
+""", [(U, 'Profiel van de ingelogde gebruiker'), (AD, 'Adressen van de ingelogde gebruiker, gecontroleerd via Google Address Validation'),
+      (FA, 'Gezinnen waartoe de gebruiker behoort'), (FM, 'Leden van een gezin: ouders/voogden (guardian) en kinderen (child)'),
+      (FI, 'Korte codes waarmee een tweede ouder/voogd kan aansluiten')], {
+    # ───── Profiel ─────
+    '/api/user/me': {
+        'get': op(U, 'Mijn profiel', '404 zolang de gebruiker nog geen profiel aangemaakt heeft (zie `POST /api/user/create`).',
+                  ok=('200', R('User'), 'OK'), errors=['404']),
     },
-    '/api/users': {
-        'get': op(U, 'Profielen zoeken binnen de organisatie', roles=['staff'],
-                  params=[P('search', desc='Zoekt op naam')] + PAGE_PARAMS, ok=('200', paged('User'), 'OK')),
+    '/api/user/create': {
+        'post': op(U, 'Mijn profiel aanmaken', 'Eenmalig na de eerste login. Koppelt het profiel aan `sub` van het token.\n\n'
+                   'Fouten: `UserAlreadyExists` (2), `InvalidBirthDate` (3) en `InvalidPhoneNumber` (4) geven **409**.\n\n'
+                   '`phoneNumber` is optioneel; spaties, streepjes en een `00`-prefix worden weggewerkt en het nummer '
+                   'wordt bewaard in E.164-formaat (bv. `+32470123456`).',
+                   body=R('UserCreate'), ok=('200', R('User'), 'Aangemaakt'), errors=['409']),
     },
-    '/api/users/{userId}': {
-        'get': op(U, 'Profiel opvragen', 'Een ouder ziet enkel zichzelf en de eigen kinderen.', roles=['guardian', 'staff'],
-                  params=[ID('userId', 'int')], ok=('200', R('User'), 'OK'), errors=['404']),
-        'patch': op(U, 'Profiel wijzigen (bv. van een kind)', roles=['guardian', 'staff'],
-                    params=[ID('userId', 'int')], body=R('UserUpdate'), ok=('200', R('User'), 'OK'), errors=['404']),
+    # ───── Adressen ─────
+    '/api/address/me': {
+        'get': op(AD, 'Mijn adressen', ok=('200', A(R('Address')), 'OK'), errors=['404']),
+        'post': op(AD, 'Adres toevoegen',
+                   'Het adres wordt gecontroleerd via Google Address Validation. Lukt die controle niet, dan wordt het adres '
+                   'toch bewaard en staat de reden in `verificationMessage`.\n\nFouten (409): o.a. `UserNotFound` (4).',
+                   body=R('AddressCreate'), ok=('200', R('AddressResult'), 'Toegevoegd'), errors=['409']),
     },
-    '/api/users/me/children': {
-        'get': op(G, 'Mijn kinderen', roles=['guardian'], ok=('200', A(R('User')), 'OK')),
-        'post': op(G, 'Kind toevoegen',
-                   'Maakt een profiel zonder login aan en koppelt het meteen aan de ouder. Publiceert `user.UserProfileCreated.v1` en `user.GuardianLinked.v1`.',
-                   roles=['guardian'], body=R('ChildCreate'), ok=('201', R('User'), 'Aangemaakt')),
+    # ───── Families ─────
+    '/api/family': {
+        'get': op(FA, 'Mijn families', 'Enkel families waar de gebruiker een **actief** lid is. Lege lijst = nog geen gezin.',
+                  ok=('200', A(R('Family')), 'OK'), errors=['404']),
+        'post': op(FA, 'Familie aanmaken',
+                   'De maker wordt meteen actieve `guardian` en primair contact. Uitnodigingen staan standaard aan.',
+                   body=R('FamilyCreate'), ok=('201', R('Family'), 'Aangemaakt (header `Location` wijst naar de familie)'),
+                   errors=['404']),
     },
-    '/api/users/{userId}/guardians': {
-        'get': op(G, 'Ouders/voogden van een kind', roles=['guardian', 'staff'], params=[ID('userId', 'int')],
-                  ok=('200', A(R('GuardianLink')), 'OK'), errors=['404']),
+    '/api/family/{familyId}': {
+        'get': op(FA, 'Familie opvragen', MEMBER, params=[ID('familyId')], ok=('200', R('Family'), 'OK'), errors=['404']),
+        'patch': op(FA, 'Familie wijzigen', 'Enkel de meegegeven velden worden aangepast. Met `inviteEnabled: false` '
+                    'werken bestaande en nieuwe codes niet meer.\n\n' + GUARDIAN,
+                    params=[ID('familyId')], body=R('FamilyUpdate'), ok=('200', R('Family'), 'OK'), errors=['404']),
     },
-    '/api/guardian-links': {
-        'post': op(G, 'Extra ouder/voogd koppelen', 'Bv. de tweede ouder. Wordt actief na verificatie door de organisatie.',
-                   roles=['guardian', 'staff'], body=R('GuardianLinkCreate'), ok=('201', R('GuardianLink'), 'Aangemaakt'),
-                   errors=['409']),
+    '/api/family/join': {
+        'post': RESP(RESP(op(FI, 'Aansluiten met een code',
+                   'Maakt een **aanvraag** (`status = pending`, rol `guardian`) die een guardian van de familie nog moet '
+                   'goedkeuren. Spaties, streepjes en kleine letters in de code worden genegeerd. Wie eerder geweigerd '
+                   'of verwijderd werd, kan opnieuw aanvragen.\n\n'
+                   'Fouten: `InvalidOrExpiredCode` (7) of `InvitesDisabled` (8) → **400**, `AlreadyMember` (6) → **409**.\n\n'
+                   '**Rate limit:** 5 pogingen per minuut per gebruiker, tegen het raden van codes.',
+                   body=R('JoinFamily'), ok=('202', R('FamilyMember'), 'Aanvraag geregistreerd'), errors=['404', '409']),
+                   '400', 'BadRequest'), '429', 'TooManyRequests'),
     },
-    '/api/guardian-links/{guardianLinkId}/verify': {
-        'post': op(G, 'Koppeling verifiëren', 'Publiceert `user.GuardianLinked.v1`.', roles=['staff'],
-                   params=[ID('guardianLinkId', 'int')], ok=('200', R('GuardianLink'), 'OK'), errors=['404']),
+    # ───── Gezinsleden ─────
+    '/api/family/{familyId}/members': {
+        'get': op(FM, 'Leden opvragen',
+                  'Een guardian kan filteren op `status` (zonder filter: alle leden, ook aanvragen en verwijderde). '
+                  'Andere leden zien altijd enkel actieve leden.\n\n' + MEMBER,
+                  params=[ID('familyId'), P('status', t=R('FamilyMemberStatus'), desc='Filter, enkel voor guardians')],
+                  ok=('200', A(R('FamilyMember')), 'OK'), errors=['404']),
     },
-    '/api/guardian-links/{guardianLinkId}': {
-        'delete': op(G, 'Koppeling intrekken', roles=['guardian', 'staff'], params=[ID('guardianLinkId', 'int')],
+    '/api/family/{familyId}/children': {
+        'post': op(FM, 'Kind toevoegen', 'Maakt een profiel **zonder login** aan en voegt het toe als actief lid met rol `child`.\n\n'
+                   + GUARDIAN, params=[ID('familyId')], body=R('ChildCreate'), ok=('200', R('FamilyMember'), 'Toegevoegd'),
+                   errors=['404']),
+    },
+    '/api/family/{familyId}/members/{memberId}': {
+        'patch': op(FM, 'Lid wijzigen', 'Rol of primair contact aanpassen. De laatste actieve guardian kan geen `child` worden '
+                    '(`LastGuardian` (10) → **409**).\n\n' + GUARDIAN,
+                    params=[ID('familyId'), ID('memberId', 'int')], body=R('MemberUpdate'),
+                    ok=('200', R('FamilyMember'), 'OK'), errors=['404', '409']),
+        'delete': op(FM, 'Lid verwijderen', 'Soft delete: `status` wordt `removed`, de historiek blijft bewaard. '
+                     'Een familie mag nooit zonder actieve guardian vallen (`LastGuardian` (10) → **409**).\n\n'
+                     '**Toegang:** een actieve guardian (iedereen) of een actief lid (enkel zichzelf, om de familie te verlaten).',
+                     params=[ID('familyId'), ID('memberId', 'int')], ok=('204', None, 'Verwijderd'), errors=['404', '409']),
+    },
+    '/api/family/{familyId}/members/{memberId}/approve': {
+        'post': op(FM, 'Aanvraag goedkeuren', 'Zet een `pending` lid op `active`. Is het lid niet `pending`: `NotPending` (9) → **409**.\n\n'
+                   + GUARDIAN, params=[ID('familyId'), ID('memberId', 'int')],
+                   ok=('200', R('FamilyMember'), 'Goedgekeurd'), errors=['404', '409']),
+    },
+    '/api/family/{familyId}/members/{memberId}/reject': {
+        'post': op(FM, 'Aanvraag weigeren', 'Zet een `pending` lid op `rejected`. Is het lid niet `pending`: `NotPending` (9) → **409**.\n\n'
+                   + GUARDIAN, params=[ID('familyId'), ID('memberId', 'int')],
+                   ok=('200', R('FamilyMember'), 'Geweigerd'), errors=['404', '409']),
+    },
+    # ───── Uitnodigingen ─────
+    '/api/family/{familyId}/invites': {
+        'get': op(FI, 'Actieve codes opvragen', 'Enkel codes die niet verlopen of ingetrokken zijn. De code zelf wordt niet '
+                  'teruggegeven (enkel de hash is bewaard).\n\n' + GUARDIAN,
+                  params=[ID('familyId')], ok=('200', A(R('FamilyInvite')), 'OK'), errors=['404']),
+        'post': RESP(op(FI, 'Code aanmaken', 'Maakt een code van 6 tekens die **15 minuten** geldig is. De code staat '
+                   '**enkel in dit antwoord** in leesbare vorm. Uitnodigingen uitgeschakeld: `InvitesDisabled` (8) → **400**.\n\n'
+                   + GUARDIAN, params=[ID('familyId')], ok=('200', R('CreatedInvite'), 'Aangemaakt'), errors=['404']),
+                   '400', 'BadRequest'),
+    },
+    '/api/family/{familyId}/invites/{inviteId}': {
+        'delete': op(FI, 'Code intrekken', GUARDIAN, params=[ID('familyId'), ID('inviteId', 'int')],
                      ok=('204', None, 'Ingetrokken'), errors=['404']),
     },
-    '/api/users/{userId}/emergency-contacts': {
-        'get': op(C, 'Noodcontacten opvragen', roles=['guardian', 'staff'], params=[ID('userId', 'int')],
-                  ok=('200', A(R('EmergencyContact')), 'OK'), errors=['404']),
-        'post': op(C, 'Noodcontact toevoegen', roles=['guardian'], params=[ID('userId', 'int')],
-                   body=R('EmergencyContactInput'), ok=('201', R('EmergencyContact'), 'Toegevoegd'), errors=['404']),
-    },
-    '/api/emergency-contacts/{emergencyContactId}': {
-        'put': op(C, 'Noodcontact wijzigen', roles=['guardian'], params=[ID('emergencyContactId', 'int')],
-                  body=R('EmergencyContactInput'), ok=('200', R('EmergencyContact'), 'OK'), errors=['404']),
-        'delete': op(C, 'Noodcontact verwijderen', roles=['guardian'], params=[ID('emergencyContactId', 'int')],
-                     ok=('204', None, 'Verwijderd'), errors=['404']),
-    },
-    '/api/users/{userId}/addresses': {
-        'get': op(C, 'Adressen opvragen', roles=['guardian', 'staff'], params=[ID('userId', 'int')],
-                  ok=('200', A(R('Address')), 'OK'), errors=['404']),
-        'post': op(C, 'Adres toevoegen', roles=['guardian', 'staff'], params=[ID('userId', 'int')],
-                   body=R('AddressInput'), ok=('201', R('Address'), 'Toegevoegd'), errors=['404']),
-    },
-    '/api/addresses/{addressId}': {
-        'put': op(C, 'Adres wijzigen', roles=['guardian', 'staff'], params=[ID('addressId', 'int')],
-                  body=R('AddressInput'), ok=('200', R('Address'), 'OK'), errors=['404']),
-        'delete': op(C, 'Adres verwijderen', roles=['guardian', 'staff'], params=[ID('addressId', 'int')],
-                     ok=('204', None, 'Verwijderd'), errors=['404']),
-    },
 }, {
-    'User': O(['userId', 'givenName', 'familyName', 'status'], userId=S('int', example=58),
-              givenName=S('string', example='Lotte'), familyName=S('string', example='Peeters'), birthDate='date',
-              email='email', phone='string', preferredLanguage=S('string', example='nl'),
-              avatarFileId=S('uuid', description='Bestand in de Media Service'),
-              hasLogin=S('bool', description='false voor kinderen'), status=E('active', 'inactive', 'anonymized')),
-    'UserUpdate': O(givenName='string', familyName='string', birthDate='date', phone='string',
-                    preferredLanguage='string', avatarFileId='uuid'),
-    'ChildCreate': O(['givenName', 'familyName', 'birthDate'], givenName='string', familyName='string', birthDate='date',
-                     relationshipType=R('RelationshipType')),
-    'RelationshipType': E('parent', 'legal_guardian', 'foster_parent', 'other'),
-    'GuardianLink': O(guardianLinkId='int', guardianUserId='int', childUserId='int', relationshipType=R('RelationshipType'),
-                      hasLegalAuthority='bool', status=E('pending', 'active', 'revoked'), verifiedAt='datetime'),
-    'GuardianLinkCreate': O(['guardianEmail', 'childUserId', 'relationshipType'], guardianEmail='email',
-                            childUserId='int', relationshipType=R('RelationshipType'), hasLegalAuthority='bool'),
-    'EmergencyContactInput': O(['fullName', 'phone', 'priority'], fullName='string', relationshipType='string',
-                               phone='string', email='email', priority=S('int', minimum=1, example=1),
-                               authorizedForPickup=S('bool', description='Mag het kind ophalen')),
-    'EmergencyContact': {'allOf': [O(emergencyContactId='int'), R('EmergencyContactInput')]},
-    'AddressInput': O(['street', 'houseNumber', 'postalCode', 'city', 'countryCode'], addressType=E('home', 'billing', 'other'),
-                      street='string', houseNumber='string', box='string', postalCode=S('string', example='2220'),
-                      city=S('string', example='Heist-op-den-Berg'), countryCode=S('string', example='BE'), isPrimary='bool'),
-    'Address': {'allOf': [O(addressId='int'), R('AddressInput')]},
-}))
+    # ───── Profiel ─────
+    'User': O(['userId', 'firstName', 'lastName', 'birthDate', 'preferredLanguage', 'status'],
+              userId=S('uuid'), authUserId=S('uuid', nullable=True, description='Leeg voor een kind (geen login)'),
+              firstName=S('string', example='Lotte'), lastName=S('string', example='Peeters'),
+              birthDate=S('string', format='date', example='2015-04-12'), preferredLanguage=S('string', example='nl'),
+              phoneNumber=S('string', nullable=True, example='+32470123456', description='E.164; leeg voor een kind'),
+              status=R('UserStatus')),
+    'UserCreate': O(['firstName', 'lastName', 'birthDate', 'preferredLanguage'], firstName='string', lastName='string',
+                    birthDate=S('string', format='date', example='1985-09-30'), preferredLanguage=S('string', example='nl'),
+                    phoneNumber=S('string', nullable=True, example='+32 470 12 34 56',
+                                  description='Optioneel; internationaal formaat met landcode')),
+    'UserStatus': IE([1, 2, 3, 4], '`1` = active, `2` = inactive, `3` = locked, `4` = suspended'),
+    'UserError': IE([0, 1, 2, 3, 4], '`0` = None, `1` = UserNotFound, `2` = UserAlreadyExists, `3` = InvalidBirthDate, '
+                    '`4` = InvalidPhoneNumber'),
+    # ───── Adressen ─────
+    'AddressType': IE([0, 1], '`0` = home, `1` = other'),
+    'AddressCreate': O(['addressType', 'street', 'houseNumber', 'box', 'postalCode', 'city', 'countryCode', 'isPrimary'],
+                       addressType=R('AddressType'), street=S('string', example='Bergstraat'), houseNumber=S('string', example='12'),
+                       box=S('string', example=''), postalCode=S('string', example='2220'),
+                       city=S('string', example='Heist-op-den-Berg'), countryCode=S('string', example='BE'), isPrimary='bool',
+                       languageCode=S('string', default='nl', description='Taal voor de adrescontrole')),
+    'Address': O(addressType=R('AddressType'), street=S('string', nullable=True), houseNumber=S('string', nullable=True),
+                 box=S('string', nullable=True), postalCode=S('string', nullable=True), city=S('string', nullable=True),
+                 countryCode=S('string', nullable=True), isPrimary='bool'),
+    'AddressResult': O(['succeeded', 'error'], desc='Volledig resultaat van de business-laag',
+                       succeeded='bool', error=R('AddressError'), userId=S('uuid', nullable=True), address=R('Address'),
+                       verificationMessage=S('string', nullable=True, description='Leeg of `null` als de adrescontrole gelukt is'),
+                       validationErrors={'type': 'object', 'nullable': True, 'additionalProperties': A(S('string'))}),
+    'AddressError': IE([0, 1, 2, 3, 4], '`0` = None, `1` = AddressNotFound, `2` = AddressAlreadyExists, `3` = InvalidAddress, `4` = UserNotFound'),
+    # ───── Families ─────
+    'Family': O(['familyId', 'name', 'inviteEnabled', 'myRole'], familyId='uuid', name=S('string', example='Gezin Peeters'),
+                inviteEnabled=S('bool', description='Mogen er codes gemaakt en gebruikt worden'),
+                myRole=R('FamilyRoleType')),
+    'FamilyCreate': O(['name'], name=S('string', maxLength=255, example='Gezin Peeters')),
+    'FamilyUpdate': O(name=S('string', maxLength=255, nullable=True), inviteEnabled=S('bool', nullable=True)),
+    'FamilyRoleType': IE([1, 2], '`1` = guardian (ouder/voogd), `2` = child (kind)'),
+    'FamilyMemberStatus': IE([1, 2, 3, 4], '`1` = pending (aanvraag), `2` = active, `3` = rejected, `4` = removed'),
+    'FamilyMember': O(['familyMemberId', 'userId', 'firstName', 'lastName', 'roleType', 'status', 'isPrimaryContact'],
+                      familyMemberId=S('int', example=7), userId='uuid', firstName=S('string', example='Lotte'),
+                      lastName=S('string', example='Peeters'),
+                      phoneNumber=S('string', nullable=True, example='+32470123456', description='Altijd leeg voor een kind'),
+                      roleType=R('FamilyRoleType'),
+                      status=R('FamilyMemberStatus'),
+                      isPrimaryContact='bool', requestedAt=S('datetime', nullable=True, description='Enkel bij aanvragen via een code')),
+    'ChildCreate': O(['firstName', 'lastName', 'birthDate'], firstName=S('string', example='Lotte'),
+                     lastName=S('string', example='Peeters'),
+                     birthDate=S('date', example='2015-04-12', description='Niet in de toekomst'),
+                     preferredLanguage=S('string', default='nl')),
+    'MemberUpdate': O(role=R('FamilyRoleType'),
+                      isPrimaryContact=S('bool', nullable=True)),
+    'JoinFamily': O(['code'], code=S('string', example='K7M-2QX', description='6 tekens uit `23456789ABCDEFGHJKMNPQRSTUVWXYZ`')),
+    'FamilyInvite': O(['familyInviteId', 'expiresAt', 'usedCount', 'createdAt'], familyInviteId='int', expiresAt='datetime',
+                      usedCount=S('int', description='Aantal aanvragen met deze code'), createdAt='datetime'),
+    'CreatedInvite': O(['familyInviteId', 'code', 'expiresAt'], familyInviteId='int',
+                       code=S('string', example='K7M2QX', description='Enkel hier leesbaar; daarna enkel de hash bewaard'),
+                       expiresAt='datetime'),
+    'FamilyError': IE(list(range(13)), '`0` = None, `1` = UserNotFound, `2` = FamilyNotFound, `3` = MemberNotFound, '
+                      '`4` = InviteNotFound, `5` = NotAuthorized, `6` = AlreadyMember, `7` = InvalidOrExpiredCode, '
+                      '`8` = InvitesDisabled, `9` = NotPending, `10` = LastGuardian, `11` = ConcurrencyConflict, `12` = ValidationFailed'),
+    'ErrorMessage': O(['message'], desc='Fout van de business-laag',
+                      message=S('int', example=2,
+                                description='Foutcode: `FamilyError`, `UserError` of `AddressError` (afhankelijk van het endpoint)')),
+}, servers=[{'url': 'https://api.kampconnect.be/user', 'description': 'Productie (via de API Gateway)'},
+            {'url': 'https://localhost:5000/user', 'description': 'Lokaal (gateway)'}],
+   extra_components={'responses': {
+       'NotFound': {'description': 'Niet gevonden (gebruiker, familie, lid of code)',
+                    'content': {'application/json': {'schema': R('ErrorMessage')}}},
+       'Conflict': {'description': 'Conflict met de huidige toestand', 'content': {'application/json': {'schema': R('ErrorMessage')}}},
+       'BadRequest': {'description': 'Ongeldige of verlopen code, of uitnodigingen uitgeschakeld',
+                      'content': {'application/json': {'schema': R('ErrorMessage')}}},
+       'Forbidden': {'description': 'Geen actief lid of geen guardian van deze familie (lege body)'},
+       'TooManyRequests': {'description': 'Te veel pogingen; probeer het binnen een minuut opnieuw'},
+   }}, common=False, version=2))
 
 # ═════════════════════════ 04 Camp ═════════════════════════
 K = 'Kampen'; GR = 'Groepen'; D = 'Deelnemers & leiding'; AC = 'Activiteiten'; IC = 'Kampcodes'
@@ -893,4 +1007,4 @@ niet op de extensie. Eerst opladen, daarna koppelt de andere service het bestand
               width='int', height='int', uploadedByUserId='uuid', uploadedAt='datetime'),
 }))
 
-print('\n'.join(service_path(f) for f in FILES))
+print('\n'.join(service_path(f, v) for f, v in FILES))

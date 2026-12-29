@@ -1,0 +1,1074 @@
+openapi: 3.0.0
+info:
+  title: KampConnect — User Service
+  version: 2.0.0
+  description: "Wie iemand is en bij welk gezin die hoort: het eigen profiel, adressen en **families** (gezinnen)\
+    \ met hun leden,\nkinderen en uitnodigingscodes. Auth bezit de credentials, User bezit de persoon. Een kind\
+    \ is een profiel **zonder**\nlogin (`authUserId` is leeg). Database: `usr_*` (PostgreSQL).\n\n**Algemene afspraken**\n\
+    * Alle requests lopen via de API Gateway onder het prefix `/user` (de gateway haalt dat prefix weg)\n  en dragen\
+    \ een `Authorization: Bearer <access token>`.\n* De gebruiker volgt uit de claim `sub` van het token. De User\
+    \ Service gebruikt **geen** `tenant_id`:\n  families en profielen staan los van een organisatie.\n* Enums worden\
+    \ als **getal** teruggegeven (bv. `roleType: 1`). De betekenis staat bij elk schema.\n* Fouten van de business-laag\
+    \ komen terug als `{ \"message\": <foutcode> }` (zie `FamilyError`, `UserError`, `AddressError`).\n  Validatiefouten\
+    \ volgen RFC 7807 (Problem Details).\n* Tijdstippen zijn UTC in ISO 8601.\n\n**Wijzigingen t.o.v. V1**\n* Ouder-kindkoppelingen\
+    \ (`/api/guardian-links`) zijn vervangen door families (`/api/family`).\n* Profiel- en adrespaden zijn enkelvoud\
+    \ en werken op de ingelogde gebruiker (`/api/user/me`, `/api/address/me`).\n* Zoeken in profielen, profiel wijzigen\
+    \ en noodcontacten zijn (nog) niet gebouwd."
+servers:
+- url: https://api.kampconnect.be/user
+  description: Productie (via de API Gateway)
+- url: https://localhost:5000/user
+  description: Lokaal (gateway)
+security:
+- bearerAuth: []
+tags:
+- name: Profiel
+  description: Profiel van de ingelogde gebruiker
+- name: Adressen
+  description: Adressen van de ingelogde gebruiker, gecontroleerd via Google Address Validation
+- name: Families
+  description: Gezinnen waartoe de gebruiker behoort
+- name: Gezinsleden
+  description: 'Leden van een gezin: ouders/voogden (guardian) en kinderen (child)'
+- name: Uitnodigingen
+  description: Korte codes waarmee een tweede ouder/voogd kan aansluiten
+paths:
+  /api/user/me:
+    get:
+      tags:
+      - Profiel
+      summary: Mijn profiel
+      description: 404 zolang de gebruiker nog geen profiel aangemaakt heeft (zie `POST /api/user/create`).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/user/create:
+    post:
+      tags:
+      - Profiel
+      summary: Mijn profiel aanmaken
+      description: 'Eenmalig na de eerste login. Koppelt het profiel aan `sub` van het token.
+
+
+        Fouten: `UserAlreadyExists` (2), `InvalidBirthDate` (3) en `InvalidPhoneNumber` (4) geven **409**.
+
+
+        `phoneNumber` is optioneel; spaties, streepjes en een `00`-prefix worden weggewerkt en het nummer wordt
+        bewaard in E.164-formaat (bv. `+32470123456`).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '200':
+          description: Aangemaakt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/address/me:
+    get:
+      tags:
+      - Adressen
+      summary: Mijn adressen
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Address'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Adressen
+      summary: Adres toevoegen
+      description: 'Het adres wordt gecontroleerd via Google Address Validation. Lukt die controle niet, dan wordt
+        het adres toch bewaard en staat de reden in `verificationMessage`.
+
+
+        Fouten (409): o.a. `UserNotFound` (4).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddressCreate'
+      responses:
+        '200':
+          description: Toegevoegd
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddressResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/family:
+    get:
+      tags:
+      - Families
+      summary: Mijn families
+      description: Enkel families waar de gebruiker een **actief** lid is. Lege lijst = nog geen gezin.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Family'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Families
+      summary: Familie aanmaken
+      description: De maker wordt meteen actieve `guardian` en primair contact. Uitnodigingen staan standaard aan.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FamilyCreate'
+      responses:
+        '201':
+          description: Aangemaakt (header `Location` wijst naar de familie)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Family'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/family/{familyId}:
+    get:
+      tags:
+      - Families
+      summary: Familie opvragen
+      description: '**Toegang:** elk **actief lid** van deze familie.'
+      parameters:
+      - name: familyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Family'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags:
+      - Families
+      summary: Familie wijzigen
+      description: 'Enkel de meegegeven velden worden aangepast. Met `inviteEnabled: false` werken bestaande en
+        nieuwe codes niet meer.
+
+
+        **Toegang:** enkel een **actieve guardian** van deze familie.'
+      parameters:
+      - name: familyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FamilyUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Family'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/family/join:
+    post:
+      tags:
+      - Uitnodigingen
+      summary: Aansluiten met een code
+      description: 'Maakt een **aanvraag** (`status = pending`, rol `guardian`) die een guardian van de familie
+        nog moet goedkeuren. Spaties, streepjes en kleine letters in de code worden genegeerd. Wie eerder geweigerd
+        of verwijderd werd, kan opnieuw aanvragen.
+
+
+        Fouten: `InvalidOrExpiredCode` (7) of `InvitesDisabled` (8) → **400**, `AlreadyMember` (6) → **409**.
+
+
+        **Rate limit:** 5 pogingen per minuut per gebruiker, tegen het raden van codes.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinFamily'
+      responses:
+        '202':
+          description: Aanvraag geregistreerd
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/family/{familyId}/members:
+    get:
+      tags:
+      - Gezinsleden
+      summary: Leden opvragen
+      description: 'Een guardian kan filteren op `status` (zonder filter: alle leden, ook aanvragen en verwijderde).
+        Andere leden zien altijd enkel actieve leden.
+
+
+        **Toegang:** elk **actief lid** van deze familie.'
+      parameters:
+      - name: familyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/FamilyMemberStatus'
+        description: Filter, enkel voor guardians
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FamilyMember'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/family/{familyId}/children:
+    post:
+      tags:
+      - Gezinsleden
+      summary: Kind toevoegen
+      description: 'Maakt een profiel **zonder login** aan en voegt het toe als actief lid met rol `child`.
+
+
+        **Toegang:** enkel een **actieve guardian** van deze familie.'
+      parameters:
+      - name: familyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChildCreate'
+      responses:
+        '200':
+          description: Toegevoegd
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyMember'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/family/{familyId}/members/{memberId}:
+    patch:
+      tags:
+      - Gezinsleden
+      summary: Lid wijzigen
+      description: 'Rol of primair contact aanpassen. De laatste actieve guardian kan geen `child` worden (`LastGuardian`
+        (10) → **409**).
+
+
+        **Toegang:** enkel een **actieve guardian** van deze familie.'
+      parameters:
+      - name: familyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyMember'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      tags:
+      - Gezinsleden
+      summary: Lid verwijderen
+      description: 'Soft delete: `status` wordt `removed`, de historiek blijft bewaard. Een familie mag nooit zonder
+        actieve guardian vallen (`LastGuardian` (10) → **409**).
+
+
+        **Toegang:** een actieve guardian (iedereen) of een actief lid (enkel zichzelf, om de familie te verlaten).'
+      parameters:
+      - name: familyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        '204':
+          description: Verwijderd
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/family/{familyId}/members/{memberId}/approve:
+    post:
+      tags:
+      - Gezinsleden
+      summary: Aanvraag goedkeuren
+      description: 'Zet een `pending` lid op `active`. Is het lid niet `pending`: `NotPending` (9) → **409**.
+
+
+        **Toegang:** enkel een **actieve guardian** van deze familie.'
+      parameters:
+      - name: familyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        '200':
+          description: Goedgekeurd
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyMember'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/family/{familyId}/members/{memberId}/reject:
+    post:
+      tags:
+      - Gezinsleden
+      summary: Aanvraag weigeren
+      description: 'Zet een `pending` lid op `rejected`. Is het lid niet `pending`: `NotPending` (9) → **409**.
+
+
+        **Toegang:** enkel een **actieve guardian** van deze familie.'
+      parameters:
+      - name: familyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        '200':
+          description: Geweigerd
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyMember'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/family/{familyId}/invites:
+    get:
+      tags:
+      - Uitnodigingen
+      summary: Actieve codes opvragen
+      description: 'Enkel codes die niet verlopen of ingetrokken zijn. De code zelf wordt niet teruggegeven (enkel
+        de hash is bewaard).
+
+
+        **Toegang:** enkel een **actieve guardian** van deze familie.'
+      parameters:
+      - name: familyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FamilyInvite'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Uitnodigingen
+      summary: Code aanmaken
+      description: 'Maakt een code van 6 tekens die **15 minuten** geldig is. De code staat **enkel in dit antwoord**
+        in leesbare vorm. Uitnodigingen uitgeschakeld: `InvitesDisabled` (8) → **400**.
+
+
+        **Toegang:** enkel een **actieve guardian** van deze familie.'
+      parameters:
+      - name: familyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Aangemaakt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedInvite'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/family/{familyId}/invites/{inviteId}:
+    delete:
+      tags:
+      - Uitnodigingen
+      summary: Code intrekken
+      description: '**Toegang:** enkel een **actieve guardian** van deze familie.'
+      parameters:
+      - name: familyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: inviteId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        '204':
+          description: Ingetrokken
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token van de Identity Service. De gateway valideert het token, de service controleert
+        tenant en rol.
+  responses:
+    ValidationError:
+      description: Validatiefout
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Unauthorized:
+      description: Geen of ongeldig access token
+    Forbidden:
+      description: Geen actief lid of geen guardian van deze familie (lege body)
+    NotFound:
+      description: Niet gevonden (gebruiker, familie, lid of code)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+    Conflict:
+      description: Conflict met de huidige toestand
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+    BadRequest:
+      description: Ongeldige of verlopen code, of uitnodigingen uitgeschakeld
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorMessage'
+    TooManyRequests:
+      description: Te veel pogingen; probeer het binnen een minuut opnieuw
+  schemas:
+    ProblemDetails:
+      type: object
+      description: Foutformaat volgens RFC 7807 (standaard in ASP.NET Core)
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    Page:
+      type: object
+      required:
+      - page
+      - pageSize
+      - totalCount
+      properties:
+        page:
+          type: integer
+          format: int32
+          example: 1
+        pageSize:
+          type: integer
+          format: int32
+          example: 25
+        totalCount:
+          type: integer
+          format: int32
+          example: 3
+    User:
+      type: object
+      required:
+      - userId
+      - firstName
+      - lastName
+      - birthDate
+      - preferredLanguage
+      - status
+      properties:
+        userId:
+          type: string
+          format: uuid
+        authUserId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Leeg voor een kind (geen login)
+        firstName:
+          type: string
+          example: Lotte
+        lastName:
+          type: string
+          example: Peeters
+        birthDate:
+          type: string
+          format: date
+          example: '2015-04-12'
+        preferredLanguage:
+          type: string
+          example: nl
+        phoneNumber:
+          type: string
+          nullable: true
+          example: '+32470123456'
+          description: E.164; leeg voor een kind
+        status:
+          $ref: '#/components/schemas/UserStatus'
+    UserCreate:
+      type: object
+      required:
+      - firstName
+      - lastName
+      - birthDate
+      - preferredLanguage
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        birthDate:
+          type: string
+          format: date
+          example: '1985-09-30'
+        preferredLanguage:
+          type: string
+          example: nl
+        phoneNumber:
+          type: string
+          nullable: true
+          example: +32 470 12 34 56
+          description: Optioneel; internationaal formaat met landcode
+    UserStatus:
+      type: integer
+      format: int32
+      enum:
+      - 1
+      - 2
+      - 3
+      - 4
+      description: '`1` = active, `2` = inactive, `3` = locked, `4` = suspended'
+    UserError:
+      type: integer
+      format: int32
+      enum:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      description: '`0` = None, `1` = UserNotFound, `2` = UserAlreadyExists, `3` = InvalidBirthDate, `4` = InvalidPhoneNumber'
+    AddressType:
+      type: integer
+      format: int32
+      enum:
+      - 0
+      - 1
+      description: '`0` = home, `1` = other'
+    AddressCreate:
+      type: object
+      required:
+      - addressType
+      - street
+      - houseNumber
+      - box
+      - postalCode
+      - city
+      - countryCode
+      - isPrimary
+      properties:
+        addressType:
+          $ref: '#/components/schemas/AddressType'
+        street:
+          type: string
+          example: Bergstraat
+        houseNumber:
+          type: string
+          example: '12'
+        box:
+          type: string
+          example: ''
+        postalCode:
+          type: string
+          example: '2220'
+        city:
+          type: string
+          example: Heist-op-den-Berg
+        countryCode:
+          type: string
+          example: BE
+        isPrimary:
+          type: boolean
+        languageCode:
+          type: string
+          default: nl
+          description: Taal voor de adrescontrole
+    Address:
+      type: object
+      properties:
+        addressType:
+          $ref: '#/components/schemas/AddressType'
+        street:
+          type: string
+          nullable: true
+        houseNumber:
+          type: string
+          nullable: true
+        box:
+          type: string
+          nullable: true
+        postalCode:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        countryCode:
+          type: string
+          nullable: true
+        isPrimary:
+          type: boolean
+    AddressResult:
+      type: object
+      description: Volledig resultaat van de business-laag
+      required:
+      - succeeded
+      - error
+      properties:
+        succeeded:
+          type: boolean
+        error:
+          $ref: '#/components/schemas/AddressError'
+        userId:
+          type: string
+          format: uuid
+          nullable: true
+        address:
+          $ref: '#/components/schemas/Address'
+        verificationMessage:
+          type: string
+          nullable: true
+          description: Leeg of `null` als de adrescontrole gelukt is
+        validationErrors:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    AddressError:
+      type: integer
+      format: int32
+      enum:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      description: '`0` = None, `1` = AddressNotFound, `2` = AddressAlreadyExists, `3` = InvalidAddress, `4` = UserNotFound'
+    Family:
+      type: object
+      required:
+      - familyId
+      - name
+      - inviteEnabled
+      - myRole
+      properties:
+        familyId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Gezin Peeters
+        inviteEnabled:
+          type: boolean
+          description: Mogen er codes gemaakt en gebruikt worden
+        myRole:
+          $ref: '#/components/schemas/FamilyRoleType'
+    FamilyCreate:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          example: Gezin Peeters
+    FamilyUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          nullable: true
+        inviteEnabled:
+          type: boolean
+          nullable: true
+    FamilyRoleType:
+      type: integer
+      format: int32
+      enum:
+      - 1
+      - 2
+      description: '`1` = guardian (ouder/voogd), `2` = child (kind)'
+    FamilyMemberStatus:
+      type: integer
+      format: int32
+      enum:
+      - 1
+      - 2
+      - 3
+      - 4
+      description: '`1` = pending (aanvraag), `2` = active, `3` = rejected, `4` = removed'
+    FamilyMember:
+      type: object
+      required:
+      - familyMemberId
+      - userId
+      - firstName
+      - lastName
+      - roleType
+      - status
+      - isPrimaryContact
+      properties:
+        familyMemberId:
+          type: integer
+          format: int32
+          example: 7
+        userId:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+          example: Lotte
+        lastName:
+          type: string
+          example: Peeters
+        phoneNumber:
+          type: string
+          nullable: true
+          example: '+32470123456'
+          description: Altijd leeg voor een kind
+        roleType:
+          $ref: '#/components/schemas/FamilyRoleType'
+        status:
+          $ref: '#/components/schemas/FamilyMemberStatus'
+        isPrimaryContact:
+          type: boolean
+        requestedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Enkel bij aanvragen via een code
+    ChildCreate:
+      type: object
+      required:
+      - firstName
+      - lastName
+      - birthDate
+      properties:
+        firstName:
+          type: string
+          example: Lotte
+        lastName:
+          type: string
+          example: Peeters
+        birthDate:
+          type: string
+          format: date
+          example: '2015-04-12'
+          description: Niet in de toekomst
+        preferredLanguage:
+          type: string
+          default: nl
+    MemberUpdate:
+      type: object
+      properties:
+        role:
+          $ref: '#/components/schemas/FamilyRoleType'
+        isPrimaryContact:
+          type: boolean
+          nullable: true
+    JoinFamily:
+      type: object
+      required:
+      - code
+      properties:
+        code:
+          type: string
+          example: K7M-2QX
+          description: 6 tekens uit `23456789ABCDEFGHJKMNPQRSTUVWXYZ`
+    FamilyInvite:
+      type: object
+      required:
+      - familyInviteId
+      - expiresAt
+      - usedCount
+      - createdAt
+      properties:
+        familyInviteId:
+          type: integer
+          format: int32
+        expiresAt:
+          type: string
+          format: date-time
+        usedCount:
+          type: integer
+          format: int32
+          description: Aantal aanvragen met deze code
+        createdAt:
+          type: string
+          format: date-time
+    CreatedInvite:
+      type: object
+      required:
+      - familyInviteId
+      - code
+      - expiresAt
+      properties:
+        familyInviteId:
+          type: integer
+          format: int32
+        code:
+          type: string
+          example: K7M2QX
+          description: Enkel hier leesbaar; daarna enkel de hash bewaard
+        expiresAt:
+          type: string
+          format: date-time
+    FamilyError:
+      type: integer
+      format: int32
+      enum:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+      - 6
+      - 7
+      - 8
+      - 9
+      - 10
+      - 11
+      - 12
+      description: '`0` = None, `1` = UserNotFound, `2` = FamilyNotFound, `3` = MemberNotFound, `4` = InviteNotFound,
+        `5` = NotAuthorized, `6` = AlreadyMember, `7` = InvalidOrExpiredCode, `8` = InvitesDisabled, `9` = NotPending,
+        `10` = LastGuardian, `11` = ConcurrencyConflict, `12` = ValidationFailed'
+    ErrorMessage:
+      type: object
+      description: Fout van de business-laag
+      required:
+      - message
+      properties:
+        message:
+          type: integer
+          format: int32
+          example: 2
+          description: 'Foutcode: `FamilyError`, `UserError` of `AddressError` (afhankelijk van het endpoint)'

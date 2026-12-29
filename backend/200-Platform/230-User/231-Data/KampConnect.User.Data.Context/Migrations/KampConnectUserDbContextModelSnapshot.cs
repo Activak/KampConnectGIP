@@ -236,6 +236,10 @@ namespace KampConnect.User.Data.Context.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("phone_number")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("preferred_language")
                         .IsRequired()
                         .HasMaxLength(255)

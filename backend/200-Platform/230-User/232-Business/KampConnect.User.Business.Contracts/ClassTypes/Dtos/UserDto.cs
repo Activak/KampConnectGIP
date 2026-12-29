@@ -9,5 +9,6 @@ public record UserDto(
     string LastName,
     string BirthDate,
     string PreferredLanguage,
+    string? PhoneNumber,
     UserStatus Status
 );

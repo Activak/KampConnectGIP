@@ -7,7 +7,8 @@ public enum UserError
     None,
     UserNotFound,
     UserAlreadyExists,
-    InvalidBirthDate
+    InvalidBirthDate,
+    InvalidPhoneNumber
 }
 
 public record UserResult(

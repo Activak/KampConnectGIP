@@ -28,6 +28,7 @@ public class KampConnectUserDbContext(
             entity.Property(e => e.last_name).IsRequired();
             entity.Property(e => e.birth_date).IsRequired();
             entity.Property(e => e.preferred_language).HasMaxLength(255);
+            entity.Property(e => e.phone_number).HasMaxLength(20);
             entity.Property(e => e.status).IsRequired();
             entity.Property(e => e.created_at).IsRequired();
         });

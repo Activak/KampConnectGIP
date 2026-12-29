@@ -7,6 +7,7 @@ public record FamilyMemberDto(
     Guid UserId,
     string FirstName,
     string LastName,
+    string? PhoneNumber,
     FamilyRoleType RoleType,
     FamilyMemberStatus Status,
     bool IsPrimaryContact,
