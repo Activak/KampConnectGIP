@@ -48,6 +48,7 @@ public class User
 
     #region Navigation Properties
     public ICollection<UserMfa> UserMfas { get; set; } = new List<UserMfa>();
+    public ICollection<UserPasskey> UserPasskeys { get; set; } = new List<UserPasskey>();
     public ICollection<UserToken> UserTokens { get; set; } = new List<UserToken>();
     public ICollection<LoginAttempt> LoginAttempts { get; set; } = new List<LoginAttempt>();
     public ICollection<ExternalIdentity> ExternalIdentities { get; set; } = new List<ExternalIdentity>();

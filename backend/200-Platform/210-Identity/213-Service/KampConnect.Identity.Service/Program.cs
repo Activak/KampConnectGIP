@@ -7,6 +7,8 @@
 //    * Andere services valideren access tokens LOKAAL met de publieke sleutel uit
 //      /.well-known/jwks.json — ze hoeven deze service dus niet aan te roepen per request.
 //    * Accountbeheer: /api/account/... (registratie, e-mailverificatie, wachtwoordherstel)
+//    * Passkeys:  inloggen met een passkey op /oauth2/login; na een wachtwoord-login
+//                 /oauth2/passkey-setup om er een toe te voegen (Fido2NetLib, zie PasskeyService)
 //
 //  Lagen (zie docs/KampConnect-lagen-cheatsheet.pdf):
 //    Service (deze) → Business.Logic → Business.Contracts + Data.Interface
@@ -65,6 +67,8 @@ builder.Services.AddIdentityBusiness();  // Business.Logic   → LoginService, U
 
 // Infrastructuur die de businesslaag via een interface gebruikt:
 builder.Services.AddScoped<ISessionRevoker, OpenIddictSessionRevoker>();
+// Passkeys: options (challenge) tussen de twee stappen versleuteld bewaren in een cookie.
+builder.Services.AddSingleton<PasskeyCeremonyState>();
 
 // Organisaties op hun eigen subdomein: redirect-URI's per organisatie bij de webapp-client
 // (enkel als Identity:TenantSubdomainUrl ingesteld is).

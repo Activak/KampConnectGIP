@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <!-- Tests mogen ook internal helpers gebruiken (bv. CreateFido2Configuration) -->
+    <InternalsVisibleTo Include="KampConnect.Identity.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Fido2" />
     <PackageReference Include="Microsoft.Extensions.Identity.Core" />
   </ItemGroup>
   <ItemGroup>

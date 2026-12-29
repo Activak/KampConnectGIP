@@ -1,0 +1,50 @@
+@page "/oauth2/passkey-setup"
+@model KampConnect.Identity.Service.Pages.OAuth2.PasskeySetupModel
+@{
+    // Getoond na inloggen met een wachtwoord, zolang de gebruiker nog geen passkey heeft.
+    // Het script (wwwroot/js/passkey.js) gaat meteen verder als de browser geen passkeys kent.
+}
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Passkey toevoegen – KampConnect</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700&family=Plus+Jakarta+Sans:wght@400;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" />
+</head>
+<body>
+    <main class="card" id="passkey-setup"
+          data-options-url="@Url.Page("/OAuth2/PasskeySetup", "Options")"
+          data-register-url="@Url.Page("/OAuth2/PasskeySetup", "Register", new { Model.ReturnUrl })"
+          data-continue-url="@Model.ContinueUrl">
+        <div class="icon" aria-hidden="true">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="9" cy="8" r="4" />
+                <path d="M2 21v-1a6 6 0 0 1 9.5-4.9" />
+                <circle cx="17.5" cy="14.5" r="2.5" />
+                <path d="M17.5 17v4.5M17.5 19.5h2" />
+            </svg>
+        </div>
+        <h1>Sneller inloggen?</h1>
+        <p class="sub">Voeg een passkey toe en log voortaan in met je vingerafdruk, gezicht of de pincode van je toestel.</p>
+
+        <ul class="benefits">
+            <li>Geen wachtwoord meer typen</li>
+            <li>Veiliger: werkt niet op valse websites</li>
+            <li>Je wachtwoord blijft ook gewoon werken</li>
+        </ul>
+
+        <div class="alert" role="alert" id="passkey-error" hidden></div>
+
+        @* Antiforgery-token voor de fetch-requests van het script *@
+        @Html.AntiForgeryToken()
+
+        <button type="button" id="passkey-button">Passkey toevoegen</button>
+        <a class="skip" href="@Model.ContinueUrl">Nu niet</a>
+    </main>
+
+    <script src="~/js/passkey.js" asp-append-version="true"></script>
+</body>
+</html>

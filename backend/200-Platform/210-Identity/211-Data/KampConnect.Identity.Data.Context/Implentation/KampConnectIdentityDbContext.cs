@@ -35,6 +35,7 @@ public class KampConnectIdentityDbContext(
     // Users
     public DbSet<User> Users { get; set; }
     public DbSet<UserMfa> UserMfas { get; set; }
+    public DbSet<UserPasskey> UserPasskeys { get; set; }
     public DbSet<UserToken> UserTokens { get; set; }
     public DbSet<LoginAttempt> LoginAttempts { get; set; }
     public DbSet<ExternalIdentity> ExternalIdentities { get; set; }
@@ -72,6 +73,9 @@ public class KampConnectIdentityDbContext(
 
         // Opzoeken van tokens (verificatie/reset) gebeurt via de hash
         builder.Entity<UserToken>().HasIndex(t => t.token_hash).IsUnique();
+
+        // Bij het inloggen zoeken we de passkey op via het credential-id dat de browser stuurt
+        builder.Entity<UserPasskey>().HasIndex(p => p.credential_id).IsUnique();
 
         // Eén externe identiteit per issuer + subject
         builder.Entity<ExternalIdentity>().HasIndex(e => new { e.issuer, e.subject }).IsUnique();

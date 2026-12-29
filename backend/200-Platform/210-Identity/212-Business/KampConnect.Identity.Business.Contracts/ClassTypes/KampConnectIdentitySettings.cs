@@ -72,4 +72,33 @@ public class KampConnectIdentitySettings
 
     /// <summary>Client (webapp) die per organisatie-subdomein redirect-URI's krijgt.</summary>
     public string TenantSubdomainClientId { get; set; } = "kampconnect-dashboard";
+
+    /// <summary>Instellingen voor inloggen met passkeys (sectie "Identity:Passkeys").</summary>
+    public PasskeySettings Passkeys { get; set; } = new();
+}
+
+/// <summary>
+/// Instellingen voor passkeys (WebAuthn).
+/// <para>
+/// Een passkey is gebonden aan de <see cref="RpId"/> (een domein). Wijzig je die later, dan werken
+/// de bestaande passkeys niet meer: kies hem dus één keer. Leeg = de host van
+/// <see cref="KampConnectIdentitySettings.Issuer"/> (bv. auth.staging.kampconnect.be).
+/// </para>
+/// </summary>
+public class PasskeySettings
+{
+    /// <summary>
+    /// Domein waaraan de passkeys gebonden zijn (bv. "staging.kampconnect.be" of "localhost").
+    /// Moet gelijk zijn aan de host van de loginpagina of een bovenliggend domein ervan.
+    /// </summary>
+    public string? RpId { get; set; }
+
+    /// <summary>Naam die de browser/het toestel toont bij het aanmaken van de passkey.</summary>
+    public string RpName { get; set; } = "KampConnect";
+
+    /// <summary>
+    /// Adressen (scheme + host + poort) van waar de passkey-requests mogen komen,
+    /// bv. "https://auth.staging.kampconnect.be". Leeg = het adres van de Issuer.
+    /// </summary>
+    public List<string> Origins { get; set; } = [];
 }

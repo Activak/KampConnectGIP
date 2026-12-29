@@ -481,6 +481,65 @@ namespace KampConnect.Identity.Data.Context.Migrations
                     b.ToTable("sec_user_mfa", "users");
                 });
 
+            modelBuilder.Entity("KampConnect.Identity.Data.Entity.Users.UserPasskey", b =>
+                {
+                    b.Property<int>("user_passkey_id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("user_passkey_id"));
+
+                    b.Property<Guid>("aaguid")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("creation_timestamp")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("credential_id")
+                        .IsRequired()
+                        .HasMaxLength(1023)
+                        .HasColumnType("varbinary(1023)");
+
+                    b.Property<bool>("is_backed_up")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("is_backup_eligible")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("last_used")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("modification_timestamp")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("name")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte[]>("public_key")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<long>("sign_count")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("transports")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("user_id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("user_passkey_id");
+
+                    b.HasIndex("credential_id")
+                        .IsUnique();
+
+                    b.HasIndex("user_id");
+
+                    b.ToTable("sec_user_passkey", "users");
+                });
+
             modelBuilder.Entity("KampConnect.Identity.Data.Entity.Users.UserToken", b =>
                 {
                     b.Property<int>("user_token_id")
@@ -880,6 +939,17 @@ namespace KampConnect.Identity.Data.Context.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("KampConnect.Identity.Data.Entity.Users.UserPasskey", b =>
+                {
+                    b.HasOne("KampConnect.Identity.Data.Entity.Users.User", "User")
+                        .WithMany("UserPasskeys")
+                        .HasForeignKey("user_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("KampConnect.Identity.Data.Entity.Users.UserToken", b =>
                 {
                     b.HasOne("KampConnect.Identity.Data.Entity.Users.User", "User")
@@ -944,6 +1014,8 @@ namespace KampConnect.Identity.Data.Context.Migrations
                     b.Navigation("UserClaims");
 
                     b.Navigation("UserMfas");
+
+                    b.Navigation("UserPasskeys");
 
                     b.Navigation("UserRoles");
 
