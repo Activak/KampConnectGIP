@@ -139,6 +139,22 @@ public class FamilyServiceTests
         var member = Assert.Single(result.Members!);
         Assert.Equal(FamilyMemberStatus.pending, member.Status);
     }
+
+    [Fact]
+    public async Task GetMembers_ReturnsBirthDateOnlyForChildren()
+    {
+        var guardian = _store.AddUser();
+        var child = _store.AddUser();
+        child.birth_date = new DateOnly(2016, 5, 12);
+        var family = _store.AddFamily();
+        _store.AddMember(family, guardian, FamilyRoleType.guardian, FamilyMemberStatus.active);
+        _store.AddMember(family, child, FamilyRoleType.child, FamilyMemberStatus.active);
+
+        var result = await _sut.GetFamilyMembersAsync(family.family_id, guardian.auth_user_id!.Value, null);
+
+        Assert.Equal(new DateOnly(2016, 5, 12), result.Members!.Single(m => m.UserId == child.user_id).BirthDate);
+        Assert.Null(result.Members!.Single(m => m.UserId == guardian.user_id).BirthDate);
+    }
     #endregion
 
     #region UpdateFamily

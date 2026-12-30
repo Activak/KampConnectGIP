@@ -24,6 +24,8 @@ internal static class FamilyMapper
                                    LastName: member.User?.last_name ?? string.Empty,
                                    // Kinderen hebben geen nummer; enkel volwassen leden
                                    PhoneNumber: member.role_type == FamilyRoleType.child ? null : member.User?.phone_number,
+                                   // Omgekeerd: enkel van kinderen, volwassenen delen hun geboortedatum niet
+                                   BirthDate: member.role_type == FamilyRoleType.child ? member.User?.birth_date : null,
                                    RoleType: member.role_type,
                                    Status: member.status,
                                    IsPrimaryContact: member.is_primary_contact,

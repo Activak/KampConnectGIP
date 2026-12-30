@@ -954,6 +954,12 @@ components:
           nullable: true
           example: '+32470123456'
           description: Altijd leeg voor een kind
+        birthDate:
+          type: string
+          format: date
+          nullable: true
+          example: '2016-05-12'
+          description: Enkel ingevuld voor een kind
         roleType:
           $ref: '#/components/schemas/FamilyRoleType'
         status:

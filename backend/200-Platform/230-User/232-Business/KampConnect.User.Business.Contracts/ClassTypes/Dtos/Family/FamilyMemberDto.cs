@@ -8,6 +8,7 @@ public record FamilyMemberDto(
     string FirstName,
     string LastName,
     string? PhoneNumber,
+    DateOnly? BirthDate,
     FamilyRoleType RoleType,
     FamilyMemberStatus Status,
     bool IsPrimaryContact,
