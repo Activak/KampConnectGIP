@@ -23,7 +23,7 @@ API/
 |---|---|---|---|
 | 01 | Identity | `auth.kampconnect.be` | 11 |
 | 02 | Tenant | `/api/tenants`, `/api/invitations` | 19 |
-| 03 | User | `/api/users`, `/api/guardian-links` | 19 |
+| 03 | User (V2) | `/user/api/user`, `/user/api/address`, `/user/api/family` | 18 |
 | 04 | Camp | `/api/camps` | 22 |
 | 05 | Messaging | `/api/conversations`, `/api/messages` + hub `/hubs/chat` | 13 |
 | 06 | Calling | `/api/calls` + hub `/hubs/calls` | 8 |
@@ -39,8 +39,9 @@ De API Gateway (YARP) heeft geen eigen endpoints en dus geen specificatie.
 
 1. Zet `VERSION = 2` bovenaan `gen.py` en pas de specs aan. Voer daarna `python gen.py` uit.
    Voor de Identity-spec kopieer je `IdentityServiceOpenApiV1.yaml` naar `…V2.yaml` en pas je die aan.
+   Eén service apart een nieuwe versie geven kan met `spec(..., version=2)` (zoals bij de User Service).
 2. Voer `python build_pdfs.py` uit. Het script maakt een PDF van de **hoogste** versie in elke `OpenAPI`-map.
-   Oudere versies blijven staan.
+   Oudere versies blijven staan. Enkel bepaalde services: `python build_pdfs.py 03`.
 
 Vereisten: `pip install pyyaml markdown pypdf playwright` en `playwright install chromium`.
 

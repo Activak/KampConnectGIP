@@ -1,20 +1,35 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/theme/app_text_styles.dart';
-import 'package:mobile/features/invite/family_api.dart';
-import 'package:mobile/features/invite/family_member.dart';
+import 'package:mobile/core/widgets/app_button.dart';
+import 'package:mobile/core/widgets/child_tile.dart';
+import 'package:mobile/features/family/add_child_screen.dart';
+import 'package:mobile/features/family/add_family_screen.dart';
+import 'package:mobile/features/family/family_api.dart';
+import 'package:mobile/features/family/family_member.dart';
 
 class ChooseChildScreen extends StatefulWidget {
-  const ChooseChildScreen({super.key, required this.code});
+  const ChooseChildScreen({
+    super.key,
+    required this.code,
+    required this.campName,
+  });
 
   final String code;
+  final String campName;
 
   @override
   State<ChooseChildScreen> createState() => _ChooseChildScreenState();
 }
 
 class _ChooseChildScreenState extends State<ChooseChildScreen> {
-  late final Future<List<FamilyMember>> _children;
+  late Future<List<FamilyMember>> _children;
+
+  void _refreshChildren() {
+    setState(() {
+      _children = fetchChildren();
+    });
+  }
 
   @override
   void initState() {
@@ -34,36 +49,92 @@ class _ChooseChildScreenState extends State<ChooseChildScreen> {
             spacing: 20,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text('Wie gaat er mee?', style: AppTextStyles.headingLg),
               Text(
-                'Kind kiezen voor ${widget.code}',
-                style: AppTextStyles.headingLg,
+                'Kies een kind dat meegaat naar ${widget.campName}',
+                style: AppTextStyles.bodySemiBold,
               ),
-              FutureBuilder(
-                future: _children,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return CircularProgressIndicator();
-                  } else if (snapshot.hasError) {
-                    return Text('Error: ${snapshot.error}');
-                  } else if (snapshot.hasData) {
-                    final children = snapshot.data!;
-                    if (children.isEmpty) {
-                      return Text('Geen kinderen gevonden');
-                    }
-                    return Column(
-                      children: children
-                          .where((child) => child.isActiveChild)
-                          .map(
-                            (child) => ListTile(
-                              title: Text(
-                                '${child.firstName} ${child.lastName}',
-                              ),
-                            ),
-                          )
-                          .toList(),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: FutureBuilder(
+                    future: _children,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return CircularProgressIndicator();
+                      } else if (snapshot.hasError) {
+                        return Text('Error: ${snapshot.error}');
+                      } else if (snapshot.hasData) {
+                        final children = snapshot.data!;
+                        if (children.isEmpty) {
+                          return Text('Geen kinderen gevonden');
+                        }
+                        return Material(
+                          color: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            /*side: BorderSide(
+                              color: isSelected
+                                  ? AppColors.brand600
+                                  : AppColors.line,
+                            ),*/
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: children
+                                .where((child) => child.isActiveChild)
+                                .map(
+                                  (child) => Column(
+                                    children: [
+                                      ChildTile(
+                                        child:
+                                            '${child.firstName} ${child.lastName}',
+                                        age: child.age == null
+                                            ? ''
+                                            : '${child.age} jaar',
+                                        index: children.indexOf(child),
+                                      ),
+                                      if (child != children.last)
+                                        Divider(
+                                          height: 1,
+                                          color: AppColors.line,
+                                        ),
+                                    ],
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        );
+                      } else {
+                        return Text('Geen actieve kinderen gevonden');
+                      }
+                    },
+                  ),
+                ),
+              ),
+              AppButton(
+                label: 'Kind toevoegen',
+                primary: true,
+                onPressed: () async {
+                  final familyId = await fetchFamilyId();
+
+                  if (!context.mounted) return;
+
+                  if (familyId != null) {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) =>
+                            AddChildScreen(familyId: familyId, isChild: false),
+                      ),
                     );
+                    _refreshChildren();
                   } else {
-                    return Text('Geen actieve kinderen gevonden');
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => AddFamilyScreen(),
+                      ),
+                    );
                   }
                 },
               ),

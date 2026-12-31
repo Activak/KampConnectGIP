@@ -1,10 +1,13 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:mobile/features/user/user_onboarding_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile/core/auth/auth_service.dart';
 import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/theme/app_text_styles.dart';
 import 'package:mobile/core/utils/format_period.dart';
 import 'package:mobile/core/widgets/app_button.dart';
+import 'package:mobile/features/user/user_api.dart';
 import 'package:mobile/features/invite/choose_child_screen.dart';
 import 'package:mobile/features/invite/invite_preview.dart';
 
@@ -94,10 +97,25 @@ class InviteConfirmScreen extends StatelessWidget {
                     ).showSnackBar(SnackBar(content: Text('Inloggen mislukt')));
                     return;
                   }
+                  final exists = await userExists();
+                  if (!exists) {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (context) => UserOnboardingScreen(
+                          inviteCode: code,
+                          campName: preview.campName,
+                        ),
+                      ),
+                    );
+                    return;
+                  }
 
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (context) => ChooseChildScreen(code: code),
+                      builder: (context) => ChooseChildScreen(
+                        code: code,
+                        campName: preview.campName,
+                      ),
                     ),
                   );
                 },

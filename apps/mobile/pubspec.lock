@@ -33,6 +33,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.1"
+  circle_flags:
+    dependency: transitive
+    description:
+      name: circle_flags
+      sha256: aa4adae6565cecfc9fbfcb1336bcbabce718c0b0799d4b1bae7ad7e94ad05b75
+      url: "https://pub.dev"
+    source: hosted
+    version: "7.0.0"
   cli_util:
     dependency: transitive
     description:
@@ -82,13 +90,21 @@ packages:
     source: hosted
     version: "1.0.9"
   cupertino_ui:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: cupertino_ui
       sha256: "97e193a476a8aae209594f9378dfffe4912ab9a4fe9616a8caacdcb788a8133f"
       url: "https://pub.dev"
     source: hosted
     version: "1.1.8"
+  diacritic:
+    dependency: transitive
+    description:
+      name: diacritic
+      sha256: "12981945ec38931748836cd76f2b38773118d0baef3c68404bdfde9566147876"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.6"
   fake_async:
     dependency: transitive
     description:
@@ -437,6 +453,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.4.0"
+  phone_form_field:
+    dependency: "direct main"
+    description:
+      name: phone_form_field
+      sha256: b40ff140cd5df2fd0ef4d62752838e15695fe0ba09ed10268a0bb9d7e99d1cd2
+      url: "https://pub.dev"
+    source: hosted
+    version: "12.1.2"
+  phone_numbers_parser:
+    dependency: transitive
+    description:
+      name: phone_numbers_parser
+      sha256: "7b0a2ae424678b00642a5671274203aab243a36bbc03b3eb26e864cb2e672a83"
+      url: "https://pub.dev"
+    source: hosted
+    version: "9.2.8"
   platform:
     dependency: transitive
     description:

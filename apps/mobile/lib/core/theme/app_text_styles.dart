@@ -18,7 +18,7 @@ abstract final class AppTextStyles {
     fontSize: 14,
     fontWeight: FontWeight.w400,
     height: 1.4,
-    color: AppColors.ink2
+    color: AppColors.ink2,
   );
 
   /// Body
@@ -27,7 +27,7 @@ abstract final class AppTextStyles {
     fontSize: 20,
     fontWeight: FontWeight.w600,
     height: 1.4,
-    color: AppColors.ink
+    color: AppColors.ink,
   );
 
   /// Body semi bold
@@ -36,7 +36,7 @@ abstract final class AppTextStyles {
     fontSize: 16,
     fontWeight: FontWeight.w600,
     height: 1.35,
-    color: AppColors.ink
+    color: AppColors.ink,
   );
 
   /// Knoppen op het scherm
@@ -53,6 +53,24 @@ abstract final class AppTextStyles {
     fontSize: 12,
     fontWeight: FontWeight.w500,
     height: 1.4,
-    color: AppColors.ink2
+    color: AppColors.ink2,
+  );
+
+  /// Ink kleur voor teksten
+  static const TextStyle ink = TextStyle(
+    color: const Color(0xFF1B231F) /* ink */,
+    fontSize: 14,
+    fontFamily: 'PlusJakartaSans',
+    fontWeight: FontWeight.w600,
+    height: 1.40,
+  );
+
+  /// Ink-2 kleur voor teksten
+  static const TextStyle ink2 = TextStyle(
+    color: const Color(0xFF525C56) /* ink-2 */,
+    fontSize: 12,
+    fontFamily: 'PlusJakartaSans',
+    fontWeight: FontWeight.w500,
+    height: 1.40,
   );
 }

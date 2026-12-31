@@ -1,6 +1,7 @@
 """Maakt van elke OpenAPI-spec een PDF met dezelfde opmaak.
 
-Gebruik:  python build_pdfs.py
+Gebruik:  python build_pdfs.py        (alle services)
+          python build_pdfs.py 03     (enkel de User Service)
 Vereist:  pip install pyyaml markdown pypdf playwright  +  playwright install chromium
 
 Voor elke map 'NN. X Service/OpenAPI/XServiceOpenApiV<n>.yaml' wordt
@@ -409,11 +410,14 @@ display:flex;justify-content:space-between;align-items:center;">
 <span>pagina <span class="pageNumber"></span> / <span class="totalPages"></span></span></div>'''
 
 
-def main():
+def main(only=None):
+    """Bouwt de PDF's; met `only` (bv. ['03']) enkel die servicenummers."""
     jobs = []
     for d in sorted(glob.glob(os.path.join(ROOT, '[0-9][0-9]. * Service'))):
         folder = os.path.basename(d)
         nr, name = re.match(r'(\d\d)\. (.+) Service', folder).groups()
+        if only and nr not in only:
+            continue
         specs = glob.glob(os.path.join(d, 'OpenAPI', '*OpenApiV*.yaml'))
         if not specs:
             continue
@@ -454,4 +458,5 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    import sys
+    main(sys.argv[1:])  # bv. python build_pdfs.py 03
