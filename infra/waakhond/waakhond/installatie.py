@@ -1,0 +1,74 @@
+"""Laat het scherm vanzelf starten op het eerste scherm van de machine."""
+import os
+import pwd
+import shutil
+import subprocess
+import sys
+
+TARGET = "/usr/local/bin/waakhond"
+DROPIN = "/etc/systemd/system/getty@tty1.service.d/waakhond.conf"
+MARK = "# waakhond: start het statusscherm op het eerste scherm"
+
+
+def need_root():
+    if os.geteuid() != 0:
+        sys.exit("Doe dit als root. Word root met: su -")
+
+
+def install(args):
+    need_root()
+    source = os.path.abspath(sys.argv[0])
+    if not os.path.isfile(source) or not source.endswith((".pyz", "/waakhond")):
+        sys.exit("Installeer vanuit waakhond.pyz (maak dat met: python3 bouw.py)")
+    users = [u.pw_name for u in pwd.getpwall() if 1000 <= u.pw_uid < 60000
+             and os.path.exists(os.path.join(u.pw_dir, ".ssh/config"))]
+    if args:
+        users = args[:1]
+    if len(users) != 1:
+        sys.exit("Geef uw gebruikersnaam mee: python3 waakhond.pyz --install NAAM")
+    try:
+        user = pwd.getpwnam(users[0])
+    except KeyError:
+        sys.exit("Gebruiker %s bestaat niet" % users[0])
+    try:
+        import PIL  # noqa: F401
+    except ImportError:
+        print("Pillow installeren voor het grafische scherm...")
+        if subprocess.call(["apt-get", "install", "-y", "python3-pil"]) != 0:
+            print("Dat lukte niet. De waakhond start dan met het tekstscherm.")
+    if source != TARGET:
+        shutil.copyfile(source, TARGET)
+    os.chmod(TARGET, 0o755)
+    # De groep video mag rechtstreeks op het beeldscherm tekenen.
+    if subprocess.call(["usermod", "-aG", "video", user.pw_name]) != 0:
+        print("Let op: %s kon niet in de groep video gezet worden." % user.pw_name)
+    agetty = shutil.which("agetty", path="/sbin:/usr/sbin:/bin:/usr/bin") or "/sbin/agetty"
+    os.makedirs(os.path.dirname(DROPIN), exist_ok=True)
+    with open(DROPIN, "w") as f:
+        f.write("[Service]\nExecStart=\nExecStart=-%s --autologin %s --noclear %%I $TERM\n"
+                % (agetty, user.pw_name))
+    profile = os.path.join(user.pw_dir, ".bash_profile")
+    if not os.path.exists(profile):
+        with open(profile, "w") as f:
+            f.write("[ -f ~/.profile ] && . ~/.profile\n")
+        os.chown(profile, user.pw_uid, user.pw_gid)
+    with open(profile) as f:
+        known = MARK in f.read()
+    if not known:
+        with open(profile, "a") as f:
+            f.write('\n%s\nif [ "$(tty)" = /dev/tty1 ] && [ -x %s ]; then\n'
+                    "    setterm --blank 0 --powersave off 2>/dev/null\n"
+                    "    %s\nfi\n" % (MARK, TARGET, TARGET))
+    subprocess.call(["systemctl", "daemon-reload"])
+    print("Klaar. Het scherm start voortaan vanzelf, met gebruiker %s." % user.pw_name)
+    print("Nu meteen starten:  systemctl restart getty@tty1")
+    print("Weer uitzetten:     waakhond --uninstall")
+
+
+def uninstall():
+    need_root()
+    for path in (DROPIN, TARGET):
+        if os.path.exists(path):
+            os.remove(path)
+    subprocess.call(["systemctl", "daemon-reload"])
+    print("Het scherm start niet meer vanzelf.")
