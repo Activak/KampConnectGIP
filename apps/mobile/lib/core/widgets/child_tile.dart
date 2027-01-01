@@ -7,12 +7,16 @@ class ChildTile extends StatelessWidget {
     super.key,
     required this.child,
     required this.age,
+    required this.onTap,
+    this.isSelected = false,
     this.index = 0,
   });
 
   final String child;
   final String age;
   final int index;
+  final bool isSelected;
+  final VoidCallback onTap;
 
   String _getInitials() {
     final names = child.split(' ');
@@ -27,17 +31,21 @@ class ChildTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: () {},
+      onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
         child: Row(
           children: [
             CircleAvatar(
               radius: 24,
-              child: Text(
+              child: isSelected ?  
+              
+              Icon(Icons.check_circle, color: Colors.white) :
+              
+              Text(
                 _getInitials(),
                 style: AppTextStyles.bodyLg.copyWith(color: Colors.white),
-              ),
+              ) ,
               backgroundColor:
                   AppColors.accentColors[index % AppColors.accentColors.length],
             ),
@@ -53,7 +61,6 @@ class ChildTile extends StatelessWidget {
                 ),
               ),
             ),
-            const Icon(Icons.chevron_right),
           ],
         ),
       ),
