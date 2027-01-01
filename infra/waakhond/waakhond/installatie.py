@@ -13,6 +13,8 @@ MARK = "# waakhond: start het statusscherm op het eerste scherm"
 def need_root():
     if os.geteuid() != 0:
         sys.exit("Doe dit als root. Word root met: su -")
+    # "su -c" houdt het pad van de gewone gebruiker, zonder usermod en agetty.
+    os.environ["PATH"] = "/usr/local/sbin:/usr/sbin:/sbin:" + os.environ.get("PATH", "/usr/bin:/bin")
 
 
 def install(args):
