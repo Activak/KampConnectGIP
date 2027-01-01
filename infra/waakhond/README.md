@@ -24,19 +24,22 @@ Weer uitzetten: `su -c "waakhond --uninstall"`.
 
 | Toets | Doet |
 |---|---|
-| `1` / `2` | overzicht / alle pods (bladeren met de pijltjes) |
+| `1` / `2` / `3` | overzicht / alle pods / alle meldingen van Kubernetes, voluit (bladeren met de pijltjes) |
+| `F1`, `F2`, ... | alles over die pc: onderdelen, verbruik van het laatste uur, wat erop draait (`Esc` = terug) |
+| `d` | wisselen tussen donker en licht |
 | `r` | nu opnieuw meten |
 | `k` | kleuren omdraaien, als ze verkeerd staan |
 | `q` | stoppen |
 
 - `waakhond --tekst`: tekstversie, bijvoorbeeld via SSH.
-- `waakhond --png scherm.png`: bewaart het scherm als afbeelding.
+- `waakhond --png scherm.png`: bewaart het scherm als afbeelding. Zet er `pods`, `meldingen`, een nodenaam of `licht` achter.
 - Andere SSH-host: zet `WAAKHOND_HOST`.
 
 ## Hoe het werkt
 
 - `kern.py` houdt één SSH-verbinding open en vraagt elke 15 seconden de toestand op. Er wordt alleen gelezen
-  (`kubectl get` en `kubectl top`). Temperaturen komen uit Prometheus.
+  (`kubectl get` en `kubectl top`). Temperaturen, schijven en netwerk komen uit Prometheus. Het type processor
+  komt om de tien minuten uit `/proc/cpuinfo`, via `kubectl exec` in de node-exporter van elke pc.
 - Diensten en pods tellen pas als probleem na twee slechte metingen na elkaar. Zo geeft een deploy geen vals alarm.
 - Elke host uit de Ingresses wordt om de minuut via HTTPS bezocht. "Achter login" betekent dat Cloudflare Access
   antwoordt; dat zegt niets over de app erachter.

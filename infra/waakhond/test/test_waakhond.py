@@ -24,10 +24,22 @@ def snap(**sec):
 class Lezen(unittest.TestCase):
     def test_nodes_en_verbruik(self):
         s = snap(top=["server-1   412m   10%   3120Mi   41%", "worker-1   <unknown>   <unknown>   <unknown>   <unknown>"],
-                 temps=['{"data":{"result":[{"metric":{"instance":"10.0.0.2:9100"},"value":[1.5,"52.5"]}]}}'],
+                 metrics=['{"data":{"result":[{"metric":{"instance":"10.0.0.2:9100","q":"temp"},"value":[1.5,"52.5"]}]}}'],
                  pods=[pod("Running")])
         self.assertEqual((s.nodes[0].cpu, s.nodes[0].mem, s.nodes[0].server), (10, 41, True))
         self.assertEqual((s.nodes[1].cpu, s.nodes[1].temp, s.nodes[1].pods), (None, 52, 1))
+
+    def test_onderdelen(self):
+        s = snap(nodes=[NODES[1].replace("Linux", "Ubuntu 26.04 LTS   7.0.0-15-generic   containerd://2"), NODES[0]],
+                 spec=["worker-1   4   8048576Ki   amd64"], cpu=["worker-1| Intel(R) Core(TM) i5-6500 CPU @ 3.20GHz"],
+                 pods=[pod("Running")], podtop=["demo   web-1   250m   120Mi"],
+                 metrics=['{"data":{"result":[{"metric":{"instance":"10.0.0.2:9100","q":"dmi","system_vendor":"HP",'
+                          '"product_name":"To be filled by O.E.M."},"value":[1,"1"]}]}}'])
+        n = s.nodes[1]
+        self.assertEqual([x.name for x in s.nodes], ["server-1", "worker-1"])
+        self.assertEqual((n.system, n.kernel, n.cores, n.model, n.computer),
+                         ("Ubuntu 26.04 LTS", "7.0.0-15-generic", "4", "Intel Core i5-6500", "HP"))
+        self.assertEqual((s.pods[0].cpu, s.pods[0].mem), ("250m", "120Mi"))
 
     def test_diensten(self):
         s = snap(work=["demo   deployment.apps/web   0/1   1   0   6d", "demo   statefulset.apps/db   1/1   6d",

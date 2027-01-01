@@ -17,16 +17,26 @@ import tty
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
-from kern import own_status, summary
+from kern import EVERY, own_status, seconds, summary
 
-# Kleuren uit apps/web/src/styles/tokens.css
-BG, BG2, LINE, SURFACE = "#f6f8f5", "#eef1ec", "#e5ebe2", "#ffffff"
-INK, INK2, INK3 = "#1b231f", "#525c56", "#6c7771"   # INK3 iets donkerder: leesbaar van ver
-BRAND, BRAND_DARK, BRAND_SOFT = "#409070", "#27634b", "#d7ebe0"
-AMBER, AMBER_DARK, AMBER_SOFT = "#d9a039", "#7d5510", "#f1e2c4"
-ROSE, ROSE_DARK, ROSE_SOFT = "#de5969", "#b32f40", "#f6dadd"
-LEVEL = ((BRAND, BRAND_DARK, BRAND_SOFT), (AMBER, AMBER_DARK, AMBER_SOFT),
-         (ROSE, ROSE_DARK, ROSE_SOFT))
+class Light:
+    """Lichte kleuren, uit apps/web/src/styles/tokens.css."""
+    BG, BG2, LINE, LINE2, SURFACE = "#f6f8f5", "#eef1ec", "#e5ebe2", "#d6dcd4", "#ffffff"
+    INK, INK2, INK3 = "#1b231f", "#525c56", "#6c7771"   # INK3 iets donkerder: leesbaar van ver
+    CALM, CAUTION, ALARM, STRIPE = "#eef6f1", "#fbf5e9", "#fcf1f2", "#f9faf7"
+    # Per ernst: vulling, tekst, zachte achtergrond, pil met witte tekst
+    LEVEL = (("#409070", "#27634b", "#d7ebe0", "#27634b"), ("#d9a039", "#7d5510", "#f1e2c4", "#7d5510"),
+             ("#de5969", "#b32f40", "#f6dadd", "#b32f40"))
+
+
+class Dark:
+    """Donkere kleuren, afgeleid van dezelfde groentinten."""
+    BG, BG2, LINE, LINE2, SURFACE = "#111915", "#2b3a33", "#26342d", "#3a4c43", "#1a2520"
+    INK, INK2, INK3 = "#eef3ef", "#b6c3bb", "#8f9e96"
+    CALM, CAUTION, ALARM, STRIPE = "#17271f", "#2a2416", "#2d1b1e", "#1f2c26"
+    LEVEL = (("#5fa985", "#88c2a4", "#234f3e", "#2f7a5c"), ("#d9a039", "#ebc377", "#4a3a18", "#7d5510"),
+             ("#e8717f", "#f5a8b1", "#57282f", "#b32f40"))
+
 
 FONTS = {"kop": "BricolageGrotesque-Bold.ttf", "gewoon": "PlusJakartaSans-Regular.ttf",
          "medium": "PlusJakartaSans-Medium.ttf", "half": "PlusJakartaSans-SemiBold.ttf"}
@@ -54,7 +64,7 @@ class Painter:
         self.W, self.H = width, height
         self.k = min(width / 1920, height / 1200)
         self.files = {k: asset(v) for k, v in FONTS.items()}
-        self.fonts, self.masks = {}, {}
+        self.fonts, self.masks, self.c = {}, {}, Dark
         logo = Image.open(io.BytesIO(asset("logo_wide.png"))).convert("RGBA")
         logo = logo.crop(logo.getchannel("A").getbbox())
         h = self.s(92)
@@ -70,18 +80,23 @@ class Painter:
             self.fonts[key] = ImageFont.truetype(io.BytesIO(self.files[kind]), max(9, self.s(size)))
         return self.fonts[key]
 
-    def text(self, x, y, text, size, color=INK, kind="gewoon", width=None, align="l"):
+    def text(self, x, y, text, size, color=None, kind="gewoon", width=None, align="l", middle=False):
         """Tekst met y als midden van de regel. Geeft de breedte terug."""
+        color = color or self.c.INK
         f, text = self.font(kind, size), str(text)
         if width is not None and f.getlength(text) > width:
             lo, hi = 0, len(text)
+            # middle: knip in het midden, want bij "monitoring-kube-..." telt het einde.
+            def cut(n):
+                tail = n * 2 // 3 if middle else 0
+                return text[:n - tail].rstrip() + "\u2026" + (text[-tail:] if tail else "")
             while lo < hi:
                 mid = (lo + hi + 1) // 2
-                if f.getlength(text[:mid] + "\u2026") <= width:
+                if f.getlength(cut(mid)) <= width:
                     lo = mid
                 else:
                     hi = mid - 1
-            text = text[:lo].rstrip() + "\u2026"
+            text = cut(lo)
         # Vaste basislijn, anders verspringen regels met en zonder staartletters.
         self.d.text((x, y + self.s(size) * 0.36), text, fill=color, font=f, anchor=align + "s")
         return f.getlength(text)
@@ -107,74 +122,86 @@ class Painter:
             self.masks[key] = m
         self.im.paste(color, (x, y, x + w, y + h), self.masks[key])
 
-    def card(self, x, y, w, h, color=SURFACE, edge=LINE):
+    def card(self, x, y, w, h, color=None, edge=None):
         r = self.s(20)
-        self.rrect(x, y, w, h, r, edge)
-        self.rrect(x + 1, y + 1, w - 2, h - 2, r - 1, color)
+        self.rrect(x, y, w, h, r, edge or self.c.LINE)
+        self.rrect(x + 1, y + 1, w - 2, h - 2, r - 1, color or self.c.SURFACE)
+
+    def keycap(self, x, y, text):
+        """Tekent een toets, zoals F1. Geeft de breedte terug."""
+        w, h = self.font("half", 15).getlength(text) + self.s(14), self.s(26)
+        self.rrect(x, y - h / 2, w, h, self.s(7), self.c.LINE2)
+        self.text(x + w / 2, y, text, 15, self.c.INK2, "half", align="m")
+        return w
 
     def dot(self, x, y, level):
         d = self.s(12)
-        self.rrect(x, y - d / 2, d, d, d // 2, LEVEL[level][0])
+        self.rrect(x, y - d / 2, d, d, d // 2, self.c.LEVEL[level][0])
 
     def chip(self, right, y, text, level, size=17):
         f = self.font("half", size)
         w, h = f.getlength(text) + self.s(size * 1.3), self.s(size * 1.8)
-        self.rrect(right - w, y - h / 2, w, h, h // 2, LEVEL[level][2])
-        self.text(right - w / 2, y, text, size, LEVEL[level][1], "half", align="m")
+        self.rrect(right - w, y - h / 2, w, h, h // 2, self.c.LEVEL[level][2])
+        self.text(right - w / 2, y, text, size, self.c.LEVEL[level][1], "half", align="m")
         return w
 
     def bar(self, x, y, w, label, value):
         s = self.s
-        self.text(x, y, label, 17, INK2)
+        self.text(x, y, label, 17, self.c.INK2)
         if value is None:
-            self.text(x + w, y, "onbekend", 17, INK3, align="r")
+            self.text(x + w, y, "onbekend", 17, self.c.INK3, align="r")
         else:
-            self.text(x + w, y, "%d%%" % value, 17, INK, "half", align="r")
+            self.text(x + w, y, "%d%%" % value, 17, self.c.INK, "half", align="r")
         h = s(10)
-        self.rrect(x, y + s(17), w, h, h // 2, BG2)
+        self.rrect(x, y + s(17), w, h, h // 2, self.c.BG2)
         if value:
             level = 2 if value >= 90 else 1 if value >= 75 else 0
-            self.rrect(x, y + s(17), max(h, w * min(value, 100) / 100), h, h // 2, LEVEL[level][0])
+            self.rrect(x, y + s(17), max(h, w * min(value, 100) / 100), h, h // 2, self.c.LEVEL[level][0])
 
     def title(self, x, y, text, extra="", width=None):
-        w = self.text(x, y, text, 24, INK, "kop")
+        w = self.text(x, y, text, 24, self.c.INK, "kop")
         if extra:
-            self.text(x + w + self.s(12), y, extra, 18, INK3, width=width)
+            self.text(x + w + self.s(12), y, extra, 18, self.c.INK3, width=width)
 
     def paint(self, st, view=1):
         s = self.s
-        self.im = Image.new("RGB", (self.W, self.H), BG)
+        self.im = Image.new("RGB", (self.W, self.H), self.c.BG)
         self.d = ImageDraw.Draw(self.im)
         m = s(32)
         level, title, probs = summary(st)
         self.im.paste(self.logo, (m, s(28)), self.logo)
         x = m + self.logo.width + s(36)
-        self.d.line((x, s(36), x, s(112)), fill="#d6dcd4", width=max(1, s(2)))
-        self.text(x + s(36), s(58), "Waakhond", 42, INK, "kop")
+        self.d.line((x, s(36), x, s(112)), fill=self.c.LINE2, width=max(1, s(2)))
+        self.text(x + s(36), s(58), "Waakhond", 42, self.c.INK, "kop")
         nodes = st.snap.nodes if st.snap else []
         self.text(x + s(36), s(99), "%d van %d nodes online" % (sum(n.ok for n in nodes), len(nodes))
-                  if nodes else "Wachten op de cluster", 20, INK2)
+                  if nodes else "Wachten op de cluster", 20, self.c.INK2)
         now = time.localtime()
-        self.text(self.W - m, s(58), time.strftime("%H:%M", now), 54, INK, "kop", align="r")
+        self.text(self.W - m, s(58), time.strftime("%H:%M", now), 54, self.c.INK, "kop", align="r")
         self.text(self.W - m, s(102), "%s %d %s" % (DAYS[now.tm_wday], now.tm_mday, MONTHS[now.tm_mon - 1]),
-                  20, INK2, align="r")
+                  20, self.c.INK2, align="r")
         cw = self.font("half", 28).getlength(title) + s(84)
         cx, ch = self.W - m - s(300) - cw, s(60)
-        self.rrect(cx, s(75) - ch / 2, cw, ch, ch // 2, LEVEL[level][1])
+        self.rrect(cx, s(75) - ch / 2, cw, ch, ch // 2, self.c.LEVEL[level][3])
         self.text(cx + cw / 2, s(75), title, 28, "#ffffff", "half", align="m")
 
         top, bottom = s(144), self.H - s(64)
         if view == 2:
             self.pods(st, m, top, self.W - 2 * m, bottom - top)
+        elif view == 3:
+            self.messages(st, m, top, self.W - 2 * m, bottom - top)
+        elif view != 1:
+            self.detail(st, nodes, view, m, top, self.W - 2 * m, bottom)
         else:
             self.overview(st, nodes, probs, m, top, self.W - 2 * m, bottom)
         foot = own_status()
         if st.seen:
             ago = time.time() - (time.monotonic() - st.seen)
             foot += "      Laatste meting %s" % time.strftime("%H:%M:%S", time.localtime(ago))
-        self.text(m, self.H - s(32), foot, 17, INK3, width=self.W * 0.62)
-        self.text(self.W - m, self.H - s(32), "1 overzicht      2 pods      r vernieuwen      q stoppen",
-                  17, INK3, align="r")
+        self.text(m, self.H - s(32), foot, 17, self.c.INK3, width=self.W * 0.52)
+        self.text(self.W - m, self.H - s(32), "1 overzicht      2 pods      3 meldingen      F1-F%d pc\u2019s      d %s      r vernieuwen      q stoppen" % (
+                      min(max(len(nodes), 1), 12), "licht" if self.c is Dark else "donker"),
+                  17, self.c.INK3, align="r")
         return self.im
 
     def overview(self, st, nodes, probs, x0, y, width, bottom):
@@ -182,30 +209,30 @@ class Painter:
         cols = min(max(len(nodes), 4), 6)
         cw, ch = (width - gap * (cols - 1)) / cols, s(212)
         for i, n in enumerate(nodes[:12]):
-            self.node(n, x0 + (i % cols) * (cw + gap), y + (i // cols) * (ch + gap), cw, ch)
+            self.node(i, n, x0 + (i % cols) * (cw + gap), y + (i // cols) * (ch + gap), cw, ch)
         y += max(1, -(-len(nodes[:12]) // cols)) * (ch + gap)
 
         if not probs:
             h = s(64)
             calm = st.online()
-            self.card(x0, y, width, h, "#eef6f1" if calm else SURFACE, BRAND_SOFT if calm else LINE)
+            self.card(x0, y, width, h, self.c.CALM if calm else self.c.SURFACE, self.c.LEVEL[0][2] if calm else self.c.LINE)
             self.dot(x0 + s(24), y + h / 2, 0 if calm else 1)
             self.text(x0 + s(48), y + h / 2, "Geen problemen. Alles draait zoals het hoort." if calm
-                      else "Verbinding maken met de cluster\u2026", 20, BRAND_DARK if calm else INK2, "medium")
+                      else "Verbinding maken met de cluster\u2026", 20, self.c.LEVEL[0][1] if calm else self.c.INK2, "medium")
         else:
             two = len(probs) > 1
             show = probs if len(probs) <= 8 else probs[:7]
             rows = -(-len(probs[:8]) // 2) if two else 1
             h = s(36) + rows * s(38)
             worst = probs[0][0]
-            self.card(x0, y, width, h, "#fcf1f2" if worst == 2 else "#fbf5e9", LEVEL[worst][2])
+            self.card(x0, y, width, h, self.c.ALARM if worst == 2 else self.c.CAUTION, self.c.LEVEL[worst][2])
             half = width / 2 if two else width
             spots = [(x0 + s(24) + (i % 2) * half, y + s(18) + (i // 2) * s(38) + s(19)) for i in range(8)]
             for (px, py), (lv, text) in zip(spots, show):
                 self.dot(px, py, lv)
-                self.text(px + s(24), py, text, 20, INK, "medium", width=half - s(60))
+                self.text(px + s(24), py, text, 20, self.c.INK, "medium", width=half - s(60))
             if len(probs) > 8:
-                self.text(spots[7][0] + s(24), spots[7][1], "en nog %d andere" % (len(probs) - 7), 20, INK2)
+                self.text(spots[7][0] + s(24), spots[7][1], "en nog %d andere" % (len(probs) - 7), 20, self.c.INK2)
         y += h + gap
 
         room = bottom - y
@@ -221,21 +248,22 @@ class Painter:
         if eh:
             self.events(events, x0 + a + b + 2 * gap, bottom - eh, c, eh)
 
-    def node(self, n, x, y, w, h):
+    def node(self, i, n, x, y, w, h):
         s, p = self.s, self.s(22)
-        self.card(x, y, w, h, SURFACE if n.ok else "#fcf1f2", LINE if n.ok else ROSE_SOFT)
+        self.card(x, y, w, h, self.c.SURFACE if n.ok else self.c.ALARM, self.c.LINE if n.ok else self.c.LEVEL[2][2])
         paused = n.ok and n.status != "Ready"
         cw = self.chip(x + w - p, y + s(36), "Pauze" if paused else "Aan" if n.ok else "Uit",
                        1 if paused else 0 if n.ok else 2)
-        self.text(x + p, y + s(36), n.name, 21, INK, "half", width=w - 2 * p - cw - s(10))
-        self.text(x + p, y + s(70), "%s, %d %s" % ("server" if n.server else "worker", n.pods,
-                                                  "pod" if n.pods == 1 else "pods"), 18, INK2)
+        self.text(x + p, y + s(36), n.name, 21, self.c.INK, "half", width=w - 2 * p - cw - s(10))
+        kw = self.keycap(x + p, y + s(70), "F%d" % (i + 1)) + s(10)
+        self.text(x + p + kw, y + s(70), "%s, %d %s" % ("server" if n.server else "worker", n.pods,
+                                                       "pod" if n.pods == 1 else "pods"), 18, self.c.INK2)
         if n.temp is not None:
             self.text(x + w - p, y + s(70), "%d \u00b0C" % n.temp, 18,
-                      LEVEL[2 if n.temp >= 85 else 1][1] if n.temp >= 70 else INK2, "half", align="r")
+                      self.c.LEVEL[2 if n.temp >= 85 else 1][1] if n.temp >= 70 else self.c.INK2, "half", align="r")
         if not n.ok:
-            self.text(x + p, y + s(122), "Geen contact", 20, ROSE_DARK, "half")
-            self.text(x + p, y + s(154), n.ip, 18, INK2)
+            self.text(x + p, y + s(122), "Geen contact", 20, self.c.LEVEL[2][1], "half")
+            self.text(x + p, y + s(154), n.ip, 18, self.c.INK2)
             return
         self.bar(x + p, y + s(108), w - 2 * p, "Processor", n.cpu)
         self.bar(x + p, y + s(160), w - 2 * p, "Geheugen", n.mem)
@@ -273,17 +301,17 @@ class Painter:
                 break
             cx, cy = x + p + (i // fit) * (cw + s(28)), top + (i % fit) * rh + rh / 2
             if len(row) == 1:
-                self.text(cx, cy, row[0], 16, INK3, "half", width=cw)
+                self.text(cx, cy, row[0], 16, self.c.INK3, "half", width=cw)
                 continue
             name, have, want = row
             level = 0 if have >= want else 2 if have == 0 else 1
             self.dot(cx, cy, level)
-            self.text(cx + s(24), cy, name, 19, INK, width=cw - s(80))
-            self.text(cx + cw, cy, "%d/%d" % (have, want), 18, LEVEL[level][1] if level else INK2,
+            self.text(cx + s(24), cy, name, 19, self.c.INK, width=cw - s(74), middle=True)
+            self.text(cx + cw, cy, "%d/%d" % (have, want), 18, self.c.LEVEL[level][1] if level else self.c.INK2,
                       "half" if level else "gewoon", align="r")
         if hidden:
             self.text(x + p + (cols - 1) * (cw + s(28)), top + (fit - 1) * rh + rh / 2,
-                      "en nog %d andere" % hidden, 18, INK2)
+                      "en nog %d andere" % hidden, 18, self.c.INK2)
 
     def sites(self, st, x, y, w, h):
         s, p = self.s, self.s(24)
@@ -293,18 +321,18 @@ class Painter:
             sum(r[1][0] for r in rows), len(rows)) if rows else "")
         if not rows:
             self.text(x + p, y + s(88), "Nog niet gecontroleerd" if not st.snap or st.snap.hosts
-                      else "Geen ingress gevonden", 19, INK2)
+                      else "Geen ingress gevonden", 19, self.c.INK2)
         rh = s(58)
         fit = int((h - s(78)) // rh)
         for i, (host, (good, text, ms)) in enumerate(rows[:fit - 1 if len(rows) > fit else fit]):
             cy = y + s(68) + i * rh
             self.dot(x + p, cy + s(18), 0 if good else 2)
-            self.text(x + p + s(24), cy + s(18), host, 19, INK, "medium", width=w - 2 * p - s(24))
+            self.text(x + p + s(24), cy + s(18), host, 19, self.c.INK, "medium", width=w - 2 * p - s(24))
             self.text(x + p + s(24), cy + s(42), text if ms is None else "%s, %d ms" % (text, ms), 17,
-                      INK2 if good else ROSE_DARK, width=w - 2 * p - s(24))
+                      self.c.INK2 if good else self.c.LEVEL[2][1], width=w - 2 * p - s(24))
         if len(rows) > fit:
             self.text(x + p + s(24), y + s(68) + (fit - 1) * rh + s(18),
-                      "en nog %d andere" % (len(rows) - fit + 1), 18, INK2)
+                      "en nog %d andere" % (len(rows) - fit + 1), 18, self.c.INK2)
 
     def logbook(self, st, x, y, w, h):
         s, p = self.s, self.s(24)
@@ -314,46 +342,224 @@ class Painter:
         for i, (when, good, text) in enumerate(st.log[::-1][:max(0, int((h - s(78)) // rh))]):
             cy = y + s(68) + i * rh
             self.dot(x + p, cy + s(18), 0 if good else 2)
-            self.text(x + p + s(24), cy + s(18), text, 19, INK, width=w - 2 * p - s(24))
-            self.text(x + p + s(24), cy + s(42), when, 17, INK3)
+            self.text(x + p + s(24), cy + s(18), text, 19, self.c.INK, width=w - 2 * p - s(24))
+            self.text(x + p + s(24), cy + s(42), when, 17, self.c.INK3)
 
     def events(self, events, x, y, w, h):
         s, p = self.s, self.s(24)
         self.card(x, y, w, h)
         self.title(x + p, y + s(38), "Kubernetes meldt")
+        kw = self.font("half", 15).getlength("3") + s(14)
+        self.keycap(x + w - p - kw, y + s(38), "3")
         for i, (age, ns, reason, obj, msg) in enumerate(events):
             cy = y + s(68) + i * s(54)
-            self.text(x + p, cy + s(14), "%s: %s" % (reason, obj.split("/", 1)[-1]), 18, INK, "medium", width=w - 2 * p)
-            self.text(x + p, cy + s(36), "%s geleden, %s" % (age, msg), 16, INK2, width=w - 2 * p)
+            self.text(x + p, cy + s(14), "%s: %s" % (reason, obj.split("/", 1)[-1]), 18, self.c.INK, "medium", width=w - 2 * p)
+            self.text(x + p, cy + s(36), "%s geleden, %s" % (age, msg), 16, self.c.INK2, width=w - 2 * p)
 
-    def pods(self, st, x, y, w, h):
+    def detail(self, st, nodes, name, x0, y, width, bottom):
+        """Alles over een pc: onderdelen, verbruik van het laatste uur en wat erop draait."""
+        s, gap = self.s, self.s(16)
+        n = next((q for q in nodes if q.name == name), None)
+        tabs = nodes[:12]
+        tw, th = (width - gap * (len(tabs) - 1)) / max(1, len(tabs)), s(56)
+        for i, q in enumerate(tabs):
+            x, on = x0 + i * (tw + gap), q is n
+            self.card(x, y, tw, th, self.c.LEVEL[0][2] if on else None, self.c.LEVEL[0][0] if on else None)
+            kw = self.keycap(x + s(16), y + th / 2, "F%d" % (i + 1))
+            self.text(x + s(28) + kw, y + th / 2, q.name, 18, self.c.INK if on else self.c.INK2, "half",
+                      width=tw - kw - s(64))
+            self.dot(x + tw - s(28), y + th / 2, 0 if q.status == "Ready" else 1 if q.ok else 2)
+        y += th + gap
+        if n is None:
+            self.card(x0, y, width, s(80))
+            self.text(x0 + s(24), y + s(40), "Deze pc zit niet meer in de cluster.", 20, self.c.INK2)
+            return
+
+        m, p = n.metrics, s(24)
+        rows = [("Computer", n.computer), ("Processor", n.model)]
+        if n.cores:
+            rows.append(("Kernen", n.cores + (", tot %s GHz" % num(m["hertz"] / 1e9) if "hertz" in m else "")))
+        if n.memory.endswith("Ki"):
+            rows.append(("Geheugen", "%s GB" % num(int(n.memory[:-2]) / 1048576)))
+        for i, (dev, model) in enumerate(n.drives[:3]):
+            rows.append(("Schijf" if i == 0 else "", "%s (%s)" % (model or "onbekend type", dev)))
+        link = "%d Mbit/s" % round(m["link"] * 8 / 1e6) if "link" in m else ""
+        rows += [("Netwerk", ", ".join(v for v in (n.ip, link) if v)), ("Systeem", n.system),
+                 ("Kernel", n.kernel), ("Kubernetes", n.version)]
+        if "boot" in m:
+            rows.append(("Staat aan", "al " + duration(time.time() - m["boot"])))
+        rows.append(("In de cluster", "al " + duration(seconds(n.age) or 0)))
+        rows = [r for r in rows if r[1]]
+        rh = s(35)
+        h = max(s(92) + len(rows) * rh, s(430))
+        lw = round(width * 0.42)
+        self.card(x0, y, lw, h)
+        self.text(x0 + p, y + s(42), n.name, 28, self.c.INK, "kop", width=lw - s(180))
+        paused = n.ok and n.status != "Ready"
+        self.chip(x0 + lw - p, y + s(42), "Pauze" if paused else "Aan" if n.ok else "Geen contact",
+                  1 if paused else 0 if n.ok else 2)
+        for i, (label, value) in enumerate(rows):
+            cy = y + s(76) + i * rh + rh / 2
+            self.text(x0 + p, cy, label, 18, self.c.INK3)
+            self.text(x0 + p + s(150), cy, value, 18, self.c.INK, "medium", width=lw - 2 * p - s(150))
+
+        rx, rw = x0 + lw + gap, width - lw - gap
+        half, gh = (rw - gap) / 2, h - s(122) - gap
+        past = list(st.history.get(n.name, ()))
+        self.graph(rx, y, half, gh, "Processor", n.cpu, [v[0] for v in past])
+        self.graph(rx + half + gap, y, half, gh, "Geheugen", n.mem, [v[1] for v in past])
+        full = round(100 * (1 - m["free"] / m["disk"])) if m.get("disk") and "free" in m else None
+        facts = [("Temperatuur", "%d \u00b0C" % n.temp if n.temp is not None else None,
+                  0 if (n.temp or 0) < 70 else 1 if n.temp < 85 else 2),
+                 ("Schijf vol", "%d%% van %d GB" % (full, round(m["disk"] / 1e9)) if full is not None else None,
+                  0 if (full or 0) < 80 else 1 if full < 90 else 2),
+                 ("Netwerk in", rate(m.get("rx")), 0), ("Netwerk uit", rate(m.get("tx")), 0)]
+        fw = (rw - 3 * gap) / 4
+        for i, (label, value, level) in enumerate(facts):
+            fx, fy = rx + i * (fw + gap), y + gh + gap
+            self.card(fx, fy, fw, s(122))
+            self.text(fx + s(20), fy + s(38), label, 17, self.c.INK2)
+            self.text(fx + s(20), fy + s(80), value or "onbekend", 22, self.c.LEVEL[level][1] if level else
+                      self.c.INK if value else self.c.INK3, "half", width=fw - s(40))
+        y += h + gap
+        self.table(st, [q for q in st.snap.pods if q.node == n.name], "Draait hierop", x0, y, width, bottom - y, True)
+
+    def graph(self, x, y, w, h, label, now, values):
         s, p = self.s, self.s(24)
         self.card(x, y, w, h)
-        pods = sorted(st.snap.pods, key=lambda q: (not q.bad, q.ns, q.name)) if st.snap else []
+        self.text(x + p, y + s(36), label, 18, self.c.INK2)
+        self.text(x + w - p, y + s(40), "onbekend" if now is None else "%d%%" % now, 30, self.c.INK, "kop", align="r")
+        gx, gy, gw, gh = round(x + p), round(y + s(76)), round(w - 2 * p), round(h - s(118))
+        for part in (0, .5, 1):
+            self.d.line((gx, gy + gh * part, gx + gw, gy + gh * part), fill=self.c.LINE, width=1)
+        size, runs, run = 3600 // EVERY, [], []
+        for i, v in enumerate(values):
+            if v is None:
+                runs, run = runs + [run], []
+            else:
+                run.append((gx + gw * (size - len(values) + i) / (size - 1), gy + gh * (1 - min(v, 100) / 100)))
+        level = 2 if (now or 0) >= 90 else 1 if (now or 0) >= 75 else 0
+        for run in runs + [run]:
+            if len(run) > 1:
+                self.d.polygon(run + [(run[-1][0], gy + gh), (run[0][0], gy + gh)], fill=self.c.LEVEL[level][2])
+                self.d.line(run, fill=self.c.LEVEL[level][0], width=max(2, s(3)), joint="curve")
+        self.text(gx, y + h - s(22), "een uur geleden", 15, self.c.INK3)
+        self.text(gx + gw, y + h - s(22), "nu", 15, self.c.INK3, align="r")
+
+    def wrap(self, text, kind, size, width, most):
+        """Breekt tekst af over hoogstens `most` regels."""
+        f, lines, line = self.font(kind, size), [], ""
+        for word in text.split():
+            # Te lange woorden (adressen, image-namen) mogen midden in het woord breken.
+            while f.getlength(word) > width:
+                n = len(word)
+                while n > 1 and f.getlength(word[:n]) > width:
+                    n -= 1
+                lines, line, word = lines + ([line] if line else []) + [word[:n]], "", word[n:]
+            if line and f.getlength(line + " " + word) > width:
+                lines, line = lines + [line], word
+            else:
+                line = (line + " " + word).strip()
+        lines += [line] if line else []
+        if len(lines) > most:
+            lines = lines[:most - 1] + [" ".join(lines[most - 1:])]     # text() kort dit in
+        return lines
+
+    def messages(self, st, x, y, w, h):
+        """Alle waarschuwingen van Kubernetes, voluit, met het logboek ernaast."""
+        s, p, gap = self.s, self.s(24), self.s(16)
+        lw = round(w * 0.66)
+        self.card(x, y, lw, h)
+        events = st.snap.events[::-1] if st.snap else []
+        self.top = max(0, min(self.top, len(events) - 1))
+        inner, cy, end = lw - 2 * p - s(24), y + s(76), y + h - s(20)
+        shown = 0
+        for age, ns, reason, obj, msg in events[self.top:]:
+            lines = self.wrap(msg, "gewoon", 18, inner, 4)
+            need = s(62) + len(lines) * s(27)
+            if cy + need > end:
+                break
+            self.dot(x + p, cy + s(16), 1)
+            tx = x + p + s(24)
+            self.text(x + lw - p, cy + s(16), age + " geleden", 17, self.c.INK3, align="r")
+            rw = self.text(tx, cy + s(16), reason, 20, self.c.LEVEL[1][1], "half")
+            self.text(tx + rw + s(14), cy + s(16), "%s in %s" % (obj, ns), 18, self.c.INK2,
+                      width=inner - rw - s(180), middle=True)
+            for i, line in enumerate(lines):
+                self.text(tx, cy + s(46) + i * s(27), line, 18, width=inner)
+            cy += need
+            shown += 1
+        note = "1 waarschuwing" if len(events) == 1 else "%d waarschuwingen" % len(events)
+        if shown < len(events):
+            note = "%d tot %d van %d, blader met de pijltjes" % (self.top + 1, self.top + shown, len(events))
+        self.title(x + p, y + s(38), "Kubernetes meldt", note if events else "")
+        if not events:
+            self.text(x + p, y + s(92), "Geen waarschuwingen. Kubernetes bewaart ze ongeveer een uur.", 19, self.c.INK2)
+        self.logbook(st, x + lw + gap, y, w - lw - gap, h)
+
+    def pods(self, st, x, y, w, h):
+        self.table(st, st.snap.pods if st.snap else [], "Pods", x, y, w, h)
+
+    def table(self, st, pods, title, x, y, w, h, single=False):
+        s, p = self.s, self.s(24)
+        self.card(x, y, w, h)
+        pods = sorted(pods, key=lambda q: (not q.bad, not q.ns.startswith("kampconnect"), q.ns, q.name))
         rh = s(34)
-        fit = int((h - s(112)) // rh)
+        fit = max(1, int((h - s(112)) // rh))
         self.top = max(0, min(self.top, len(pods) - fit))
-        self.title(x + p, y + s(38), "Pods", "%d tot %d van %d, blader met de pijltjes" % (
-            self.top + 1, min(len(pods), self.top + fit), len(pods)) if pods else "")
+        note = "%d pods" % len(pods) if len(pods) != 1 else "1 pod"
+        if len(pods) > fit:
+            note = "%d tot %d van %d, blader met de pijltjes" % (self.top + 1, self.top + fit, len(pods))
+        self.title(x + p, y + s(38), title, note)
         inner = w - 2 * p
-        cols = [(0, "Naam", .35), (.37, "Namespace", .14), (.52, "Status", .15), (.68, "Klaar", .06),
-                (.75, "Herstarts", .08), (.84, "Leeftijd", .06), (.90, "Node", .10)]
+        cols = [(0, "Naam", .32), (.33, "Namespace", .14), (.48, "Status", .13), (.62, "Klaar", .05),
+                (.68, "Herstarts", .06), (.75, "Leeftijd", .06), (.82, "Processor", .07), (.90, "Geheugen", .10)]
+        if not single:
+            cols = [(0, "Naam", .29), (.30, "Namespace", .13), (.44, "Status", .12), (.57, "Klaar", .05),
+                    (.62, "Herstarts", .06), (.69, "Leeftijd", .05), (.75, "Processor", .06),
+                    (.82, "Geheugen", .06), (.89, "Node", .11)]
         for cx, name, _ in cols:
-            self.text(x + p + cx * inner, y + s(80), name, 16, INK3, "half")
+            self.text(x + p + cx * inner, y + s(80), name, 16, self.c.INK3, "half")
         for i, q in enumerate(pods[self.top:self.top + fit]):
             cy = y + s(98) + i * rh + rh / 2
             level = 2 if q.bad else 1 if q.shaky or not q.ok else 0
             if i % 2 == 0:
-                self.rrect(x + s(12), cy - rh / 2, w - s(24), rh, s(8), "#f9faf7")
-            vals = (q.name, q.ns, q.status, "%d/%d" % (q.ready, q.total), q.restarts, q.age, q.node)
-            for (cx, _, cw), v in zip(cols, vals):
-                color = LEVEL[level][1] if cx == .52 else INK if cx == 0 else INK2
+                self.rrect(x + s(12), cy - rh / 2, w - s(24), rh, s(8), self.c.STRIPE)
+            vals = (q.name, q.ns, q.status, "%d/%d" % (q.ready, q.total), q.restarts, q.age,
+                    core(q.cpu), q.mem.replace("Mi", " MB") or "-", q.node)
+            for k, ((cx, _, cw), v) in enumerate(zip(cols, vals)):
                 left = x + p + cx * inner
-                if cx == 0:
+                if k == 0:
                     self.dot(left, cy, level)
-                    self.text(left + s(24), cy, v, 18, color, width=cw * inner - s(24))
+                    self.text(left + s(24), cy, v, 18, self.c.INK, width=cw * inner - s(24), middle=True)
                 else:
-                    self.text(left, cy, v, 18, color, "half" if cx == .52 else "gewoon", width=cw * inner)
+                    self.text(left, cy, v, 18, self.c.LEVEL[level][1] if k == 2 else self.c.INK2,
+                              "half" if k == 2 else "gewoon", width=cw * inner)
+
+
+def num(v):
+    return ("%.1f" % v).replace(".", ",")
+
+
+def rate(v):
+    """Bytes per seconde, leesbaar."""
+    if v is None:
+        return None
+    return "%s MB/s" % num(v / 1e6) if v >= 1e6 else "%d kB/s" % round(v / 1e3)
+
+
+def core(text):
+    """'250m' is een kwart van een kern."""
+    if not text.endswith("m"):
+        return text or "-"
+    return "%s%%" % num(int(text[:-1]) / 10)
+
+
+def duration(sec):
+    d, h, m = int(sec // 86400), int(sec % 86400 // 3600), int(sec % 3600 // 60)
+    if d:
+        return "%d %s%s" % (d, "dag" if d == 1 else "dagen", " en %d uur" % h if h else "")
+    return "%d uur en %d min" % (h, m) if h else "%d min" % m
 
 
 class Framebuffer:
@@ -412,6 +618,25 @@ def on_console():
 
 
 FLIP = os.path.expanduser("~/.config/waakhond-kleur-omgekeerd")
+LIGHT = os.path.expanduser("~/.config/waakhond-licht")
+
+# F1 tot F12: de Linux-console stuurt voor F1-F5 iets anders dan een gewone terminal.
+FKEYS = {code: i for codes in (
+    [b"\x1b[[" + bytes([65 + i]) for i in range(5)],
+    [b"\x1bOP", b"\x1bOQ", b"\x1bOR", b"\x1bOS", b"\x1b[15~", b"\x1b[17~", b"\x1b[18~", b"\x1b[19~",
+     b"\x1b[20~", b"\x1b[21~", b"\x1b[23~", b"\x1b[24~"]) for i, code in enumerate(codes)}
+
+
+def remember(path, on):
+    """Bewaart een ja/nee-keuze als leeg bestand."""
+    try:
+        if on:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            open(path, "w").close()
+        elif os.path.exists(path):
+            os.remove(path)
+    except OSError:
+        pass
 
 
 def run(state):
@@ -419,6 +644,7 @@ def run(state):
     painter = Painter(fb.w, fb.h)
     mine = os.path.basename(os.ttyname(0))
     flip, view, sig = os.path.exists(FLIP), 1, None
+    painter.c = Light if os.path.exists(LIGHT) else Dark
     old = termios.tcgetattr(0)
 
     def bye(*_):
@@ -439,7 +665,7 @@ def run(state):
             else:
                 with state.lock:
                     new = (state.version, state.online(), len(state.log), time.strftime("%H:%M"),
-                           view, painter.top, flip)
+                           view, painter.top, flip, painter.c)
                     im = painter.paint(state, view) if new != sig else None
                 if im:
                     fb.show(im, flip)
@@ -449,22 +675,25 @@ def run(state):
             key = os.read(0, 32)
             if key in (b"q", b"Q"):
                 return
-            if key in (b"1", b"&"):                     # & en é: de toetsen 1 en 2 op azerty
-                view = 1
+            if key in (b"1", b"&", b"\x1b"):            # &, é en ": de toetsen 1, 2 en 3 op azerty
+                view, painter.top = 1, 0
+            elif key in FKEYS:
+                with state.lock:
+                    names = [n.name for n in state.snap.nodes] if state.snap else []
+                if FKEYS[key] < len(names):
+                    view, painter.top = names[FKEYS[key]], 0
+            elif key in (b"3", b'"'):
+                view, painter.top = 3, 0
+            elif key in (b"d", b"D"):
+                painter.c = Dark if painter.c is Light else Light
+                remember(LIGHT, painter.c is Light)
             elif key in (b"2", "\u00e9".encode(), b"\xe9"):
                 view, painter.top = 2, 0
             elif key in (b"r", b"R"):
                 state.refresh()
             elif key in (b"k", b"K"):                   # kleuren verkeerd? Draai de bytes om
                 flip = not flip
-                try:
-                    if flip:
-                        os.makedirs(os.path.dirname(FLIP), exist_ok=True)
-                        open(FLIP, "w").close()
-                    else:
-                        os.remove(FLIP)
-                except OSError:
-                    pass
+                remember(FLIP, flip)
             elif key in (b"\x1b[A", b"\x1bOA"):
                 painter.top = max(0, painter.top - 1)
             elif key in (b"\x1b[B", b"\x1bOB"):
@@ -483,7 +712,9 @@ def run(state):
         sys.stdout.flush()
 
 
-def picture(state, path, size=(1920, 1200), view=1):
+def picture(state, path, size=(1920, 1200), view=1, light=False):
     """Bewaart het scherm als afbeelding, handig om het ontwerp te bekijken."""
     with state.lock:
-        Painter(*size).paint(state, view).save(path)
+        painter = Painter(*size)
+        painter.c = Light if light else Dark
+        painter.paint(state, view).save(path)

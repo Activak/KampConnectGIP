@@ -1,7 +1,10 @@
 """Kern van de waakhond: leest de cluster uit via SSH en houdt de toestand bij.
 
-Leest alleen: op de server wordt enkel "kubectl get" en "kubectl top" uitgevoerd.
+Leest alleen: op de server wordt enkel "kubectl get" en "kubectl top" uitgevoerd, en een
+"grep" in de node-exporter van elke pc om het type processor te kennen.
 """
+import collections
+import json
 import os
 import re
 import shlex
@@ -10,6 +13,7 @@ import subprocess
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 HOST = os.environ.get("WAAKHOND_HOST", "cluster")
@@ -20,23 +24,54 @@ GRACE = 120           # nieuwe pods krijgen zoveel seconden om op te starten
 OLD = 6 * 3600        # mislukte restjes van jobs ouder dan dit tellen niet meer
 LOG = os.path.expanduser("~/.local/state/waakhond.log")
 
+NIC = 'device=~"(en|eth).*"'
+METRICS = {
+    "temp": "max by(instance)(node_hwmon_temp_celsius<120)",
+    "disk": 'max by(instance)(node_filesystem_size_bytes{mountpoint="/"})',
+    "free": 'max by(instance)(node_filesystem_avail_bytes{mountpoint="/"})',
+    "boot": "max by(instance)(node_boot_time_seconds)",
+    "load": "max by(instance)(node_load1)",
+    "hertz": "max by(instance)(node_cpu_frequency_max_hertz)",
+    "rx": "sum by(instance)(rate(node_network_receive_bytes_total{%s}[5m]))" % NIC,
+    "tx": "sum by(instance)(rate(node_network_transmit_bytes_total{%s}[5m]))" % NIC,
+    "link": "max by(instance)(node_network_speed_bytes{%s}>0)" % NIC,
+    "dmi": "max by(instance,system_vendor,product_name)(node_dmi_info)",
+    "drive": 'max by(instance,device,model)(node_disk_info{device=~"sd.*|nvme.*"})',
+}
+# Alles in een vraag aan Prometheus: het label q zegt welke waarde het is.
+QUERY = urllib.parse.quote(" or ".join(
+    'label_replace(%s,"q","%s","","")' % (q, name) for name, q in METRICS.items()), safe="")
+
 REMOTE = r'''
 K="sudo -n kubectl"
 P=$($K get svc -A -l app=kube-prometheus-stack-prometheus --no-headers 2>/dev/null </dev/null | awk '{print $1"/services/"$2; exit}')
+n=0
 while :; do
   echo @@nodes; $K get nodes -o wide --no-headers 2>&1 </dev/null || echo @@fail
   echo @@top; $K top nodes --no-headers 2>/dev/null </dev/null
   echo @@pods; $K get pods -A -o wide --no-headers 2>/dev/null </dev/null
+  echo @@podtop; $K top pods -A --no-headers 2>/dev/null </dev/null
   echo @@work; $K get deploy,sts,ds -A --no-headers 2>/dev/null </dev/null
   echo @@hosts; $K get ingress -A -o jsonpath='{range .items[*]}{range .spec.rules[*]}{.host}{"\n"}{end}{end}' 2>/dev/null </dev/null
-  echo @@events; $K get events -A --field-selector type=Warning --sort-by=.lastTimestamp --no-headers 2>/dev/null </dev/null | tail -12
-  echo @@temps
-  [ -n "$P" ] && $K get --raw "/api/v1/namespaces/$P:9090/proxy/api/v1/query?query=max%20by(instance)(node_hwmon_temp_celsius%3C120)" 2>/dev/null </dev/null
+  echo @@events; $K get events -A --field-selector type=Warning --sort-by=.lastTimestamp --no-headers 2>/dev/null </dev/null | tail -40
+  echo @@metrics
+  [ -n "$P" ] && $K get --raw "/api/v1/namespaces/$P:9090/proxy/api/v1/query?query=QUERY" 2>/dev/null </dev/null
   echo; echo @@end
+  # De onderdelen van een pc veranderen zelden: eerst en dan om de tien minuten.
+  if [ $((n % 40)) -eq 0 ]; then
+    echo @@spec; $K get nodes --no-headers -o custom-columns=A:.metadata.name,B:.status.capacity.cpu,C:.status.capacity.memory,D:.status.nodeInfo.architecture 2>/dev/null </dev/null
+    echo @@cpu
+    $K get pods -A -l app.kubernetes.io/name=prometheus-node-exporter --no-headers -o custom-columns=A:.metadata.namespace,B:.metadata.name,C:.spec.nodeName 2>/dev/null </dev/null |
+      while read -r ns pod node; do
+        echo "$node|$(timeout 8 $K exec -n "$ns" "$pod" -- grep -m1 'model name' /proc/cpuinfo 2>/dev/null </dev/null | cut -d: -f2-)"
+      done
+    echo @@specend
+  fi
+  n=$((n + 1))
   read -t INTERVAL _
   [ $? -eq 1 ] && exit 0
 done
-'''.replace("INTERVAL", str(EVERY))
+'''.replace("INTERVAL", str(EVERY)).replace("QUERY", QUERY)
 
 UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400, "y": 31536000}
 
@@ -56,15 +91,21 @@ def percent(text):
 class Node:
     cpu = mem = temp = None
     pods = 0
+    cores = memory = arch = model = computer = ""
 
     def __init__(self, f):
         self.name, self.status, self.age, self.version = f[0], f[1], f[3], f[4]
+        self.system = f[7] if len(f) > 7 else ""
+        self.kernel = f[8] if len(f) > 8 else ""
+        self.metrics, self.drives = {}, []
         self.ip = f[5] if len(f) > 5 else ""
         self.server = "control-plane" in f[2] or "master" in f[2]
         self.ok = self.status.split(",")[0] == "Ready"
 
 
 class Pod:
+    cpu = mem = ""
+
     def __init__(self, line):
         m = re.match(r"(\S+)\s+(\S+)\s+(\d+)/(\d+)\s+(\S+)\s+(\d+)"
                      r"(?:\s+\((\S+) ago\))?\s+(\S+)\s+(\S+)\s+(\S+)", line)
@@ -93,9 +134,11 @@ class Snapshot:
     def __init__(self, sec):
         self.nodes, self.pods, self.work = [], [], []
         for line in sec.get("nodes", []):
-            f = line.split()
+            # Kolommen staan minstens drie spaties uit elkaar; "Ubuntu 26.04 LTS" blijft zo heel.
+            f = re.split(r"\s{2,}", line.strip())
             if len(f) >= 5:
                 self.nodes.append(Node(f))
+        self.nodes.sort(key=lambda n: (not n.server, n.name))
         by_name = {n.name: n for n in self.nodes}
         for line in sec.get("top", []):
             f = line.split()
@@ -109,6 +152,20 @@ class Snapshot:
             self.pods.append(p)
             if p.node in by_name and p.status == "Running":
                 by_name[p.node].pods += 1
+        usage = {tuple(f[:2]): f[2:] for f in (x.split() for x in sec.get("podtop", []))
+                 if len(f) == 4}
+        for p in self.pods:
+            p.cpu, p.mem = usage.get((p.ns, p.name), ("", ""))
+        for line in sec.get("spec", []):
+            f = line.split()
+            if len(f) == 4 and f[0] in by_name:
+                n = by_name[f[0]]
+                n.cores, n.memory, n.arch = f[1], f[2], f[3]
+        for line in sec.get("cpu", []):
+            name, _, model = line.partition("|")
+            if name in by_name:
+                by_name[name].model = re.sub(r"\((R|TM|r|tm)\)|\bCPU\b|\s@.*", "", model)
+                by_name[name].model = " ".join(by_name[name].model.split())
         for line in sec.get("work", []):
             f = line.split()
             if len(f) < 4 or "/" not in f[1]:
@@ -132,12 +189,38 @@ class Snapshot:
             f = line.split(None, 5)
             if len(f) == 6:
                 self.events.append((f[1], f[0], f[3], f[4], f[5]))
-        for inst, val in re.findall(
-                r'"instance":"([^":]+)[^"]*"[^\]]*?"value":\[[^,]+,"([\d.]+)"',
-                " ".join(sec.get("temps", []))):
-            for n in self.nodes:
-                if inst in (n.ip, n.name):
-                    n.temp = round(float(val))
+        self.metrics(" ".join(sec.get("metrics", [])))
+
+    def metrics(self, text):
+        try:
+            rows = json.loads(text)["data"]["result"]
+        except (ValueError, KeyError, TypeError):
+            return
+        for row in rows:
+            lab = row.get("metric", {})
+            host = lab.get("instance", "").rsplit(":", 1)[0]
+            node = next((n for n in self.nodes if host in (n.ip, n.name)), None)
+            if node is None:
+                continue
+            kind = lab.get("q")
+            if kind == "dmi":
+                words = [w for w in (lab.get("system_vendor", ""), lab.get("product_name", ""))
+                         if w and "filled" not in w.lower() and w.lower() != "default string"
+                         and "system manufacturer" not in w.lower() and "system product" not in w.lower()]
+                node.computer = " ".join(words)
+            elif kind == "drive":
+                node.drives.append((lab.get("device", ""), lab.get("model", "").replace("_", " ").strip()))
+            else:
+                try:
+                    value = float(row["value"][1])
+                except (ValueError, KeyError, IndexError):
+                    continue
+                if value == value:          # geen NaN
+                    node.metrics[kind] = value
+        for n in self.nodes:
+            n.drives.sort()
+            if "temp" in n.metrics:
+                n.temp = round(n.metrics["temp"])
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -176,6 +259,7 @@ class State:
         self.sites, self.fails = {}, {}
         self.log, self.known = [], None
         self.raw, self.confirmed = None, {}
+        self.history, self.keep, self.last_sec = {}, {}, None
         self.version, self.started = 0, time.monotonic()
         self.proc, self.stop = None, False
         try:
@@ -222,6 +306,8 @@ class State:
         self.confirmed = {k: v for k, v in raw.items()
                           if k in before or k.startswith("node ")}
         self.raw, self.snap, self.seen = raw, snap, time.monotonic()
+        for n in snap.nodes:                # een uur geschiedenis voor de grafieken
+            self.history.setdefault(n.name, collections.deque(maxlen=3600 // EVERY)).append((n.cpu, n.mem))
 
     @staticmethod
     def inspect(s):
@@ -308,11 +394,19 @@ class State:
                         if failed or not sec.get("nodes"):
                             self.error = (sec.get("nodes") or ["geen antwoord van kubectl"])[-1]
                         else:
-                            self.accept(Snapshot(sec))
+                            self.last_sec = dict(sec)
+                            self.accept(Snapshot(dict(sec, **self.keep)))
                             self.error, wait = "", 5
                         self.update_log()
                         self.version += 1
                     sec, cur, failed = {}, None, False
+                elif line == "@@specend":
+                    with self.lock:
+                        self.keep.update({k: v for k, v in sec.items() if v})
+                        if self.snap and self.last_sec:
+                            self.snap = Snapshot(dict(self.last_sec, **self.keep))
+                            self.version += 1
+                    sec, cur = {}, None
                 elif line == "@@fail":
                     failed = True
                 elif line.startswith("@@"):
