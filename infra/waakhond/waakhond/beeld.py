@@ -190,6 +190,8 @@ class Painter:
             self.pods(st, m, top, self.W - 2 * m, bottom - top)
         elif view == 3:
             self.messages(st, m, top, self.W - 2 * m, bottom - top)
+        elif view == 4:
+            self.guard(st, nodes, m, top, self.W - 2 * m, bottom - top)
         elif view != 1:
             self.detail(st, nodes, view, m, top, self.W - 2 * m, bottom)
         else:
@@ -199,7 +201,7 @@ class Painter:
             ago = time.time() - (time.monotonic() - st.seen)
             foot += "      Laatste meting %s" % time.strftime("%H:%M:%S", time.localtime(ago))
         self.text(m, self.H - s(32), foot, 17, self.c.INK3, width=self.W * 0.52)
-        self.text(self.W - m, self.H - s(32), "1 overzicht      2 pods      3 meldingen      F1-F%d pc\u2019s      d %s      r vernieuwen      q stoppen" % (
+        self.text(self.W - m, self.H - s(32), "1 overzicht      2 pods      3 meldingen      4 bewaking      F1-F%d pc\u2019s      d %s      q stoppen" % (
                       min(max(len(nodes), 1), 12), "licht" if self.c is Dark else "donker"),
                   17, self.c.INK3, align="r")
         return self.im
@@ -391,13 +393,18 @@ class Painter:
         rows.append(("In de cluster", "al " + duration(seconds(n.age) or 0)))
         rows = [r for r in rows if r[1]]
         rh = s(35)
-        h = max(s(92) + len(rows) * rh, s(430))
+        h = max(s(92 if n.ok else 134) + len(rows) * rh, s(430))
         lw = round(width * 0.42)
         self.card(x0, y, lw, h)
         self.text(x0 + p, y + s(42), n.name, 28, self.c.INK, "kop", width=lw - s(180))
         paused = n.ok and n.status != "Ready"
         self.chip(x0 + lw - p, y + s(42), "Pauze" if paused else "Aan" if n.ok else "Geen contact",
                   1 if paused else 0 if n.ok else 2)
+        if not n.ok:
+            kw = self.keycap(x0 + p, y + h - s(30), "w") + s(10)
+            when = st.guard.woken.get(n.name) if st.guard else None
+            self.text(x0 + p + kw, y + h - s(30), "nu wekken" + (", laatst geprobeerd om " + when if when else ""),
+                      18, self.c.INK2)
         for i, (label, value) in enumerate(rows):
             cy = y + s(76) + i * rh + rh / 2
             self.text(x0 + p, cy, label, 18, self.c.INK3)
@@ -496,6 +503,66 @@ class Painter:
         if not events:
             self.text(x + p, y + s(92), "Geen waarschuwingen. Kubernetes bewaart ze ongeveer een uur.", 19, self.c.INK2)
         self.logbook(st, x + lw + gap, y, w - lw - gap, h)
+
+    def guard(self, st, nodes, x, y, w, h):
+        """Instellingen van de bewaking, en hoe u de meldingen op een gsm krijgt."""
+        s, p, gap, g = self.s, self.s(32), self.s(16), st.guard
+        if g is None:
+            return
+        lw = round((w - gap) / 2)
+        self.card(x, y, lw, h)
+        self.text(x + p, y + s(50), "Meldingen op uw gsm", 28, kind="kop")
+        host = g.config["server"].split("//")[-1]
+        steps = ["Installeer de gratis app ntfy, uit de App Store of Google Play.",
+                 "Tik in de app op het plusje en vul deze naam in:"]
+        cy = y + s(112)
+        for i, step in enumerate(steps):
+            self.text(x + p, cy, "%d." % (i + 1), 20, self.c.INK3, "half")
+            self.text(x + p + s(34), cy, step, 20, width=lw - 2 * p - s(34))
+            cy += s(44)
+        self.rrect(x + p, cy - s(4), lw - 2 * p, s(84), s(16), self.c.LEVEL[0][2])
+        self.text(x + lw / 2, cy + s(38), g.config["topic"], 34, self.c.LEVEL[0][1], "half", align="m")
+        cy += s(124)
+        self.text(x + p, cy, "3.", 20, self.c.INK3, "half")
+        w1 = self.text(x + p + s(34), cy, "Druk hier op", 20) + s(44)
+        w1 += self.keycap(x + p + w1, cy, "t") + s(10)
+        self.text(x + p + w1, cy, "om het te testen.", 20)
+        cy += s(64)
+        for note in ("De naam is een wachtwoord: wie ze kent, kan meelezen. Zet ze dus niet online.",
+                     "De meldingen lopen via %s. Ze bevatten namen van pc\u2019s, diensten en websites." % host,
+                     "U krijgt alleen rode problemen die 2 minuten duren, en een bericht als ze opgelost zijn."):
+            for line in self.wrap(note, "gewoon", 18, lw - 2 * p, 2):
+                self.text(x + p, cy, line, 18, self.c.INK2, width=lw - 2 * p)
+                cy += s(28)
+            cy += s(10)
+
+        rx, rw = x + lw + gap, w - lw - gap
+        a, b = g.config["quiet"]
+        rows = [("m", "push", "Meldingen op gsm", "Laatste: " + g.push_result),
+                ("g", "sound", "Geluid", "%sLaatste: %s" % ("Stil van %d tot %d uur. " % (a, b) if a != b else "",
+                                                           g.sound_result)),
+                ("a", "wake", "Automatisch wekken", "Na 2 minuten, hoogstens 3 keer. Laatste: " + g.wake_result)]
+        rh = s(104)
+        top = s(92) + len(rows) * rh
+        self.card(rx, y, rw, top)
+        self.text(rx + p, y + s(50), "Instellingen", 28, kind="kop")
+        for i, (key, name, label, note) in enumerate(rows):
+            cy = y + s(84) + i * rh
+            self.keycap(rx + p, cy + s(36), key)
+            self.text(rx + p + s(50), cy + s(36), label, 22, kind="half")
+            self.chip(rx + rw - p, cy + s(36), "Aan" if g.config[name] else "Uit", 0 if g.config[name] else 1)
+            self.text(rx + p + s(50), cy + s(68), note, 17, self.c.INK2, width=rw - 2 * p - s(50))
+        y2 = y + top + gap
+        self.card(rx, y2, rw, h - top - gap)
+        self.title(rx + p, y2 + s(42), "Te wekken pc\u2019s", "via Wake-on-LAN")
+        for i, n in enumerate(nodes[:max(0, int((h - top - gap - s(90)) // s(40)))]):
+            cy = y2 + s(92) + i * s(40)
+            macs = g.config["macs"].get(n.name)
+            self.dot(rx + p, cy, 0 if macs else 1)
+            self.text(rx + p + s(24), cy, n.name, 19, kind="medium", width=rw * .4)
+            self.text(rx + p + rw * .45, cy, macs[0] if macs else "adres nog niet bekend", 18, self.c.INK2)
+            if n.name in g.woken:
+                self.text(rx + rw - p, cy, "gewekt om " + g.woken[n.name], 17, self.c.INK3, align="r")
 
     def pods(self, st, x, y, w, h):
         self.table(st, st.snap.pods if st.snap else [], "Pods", x, y, w, h)
@@ -675,7 +742,7 @@ def run(state):
             key = os.read(0, 32)
             if key in (b"q", b"Q"):
                 return
-            if key in (b"1", b"&", b"\x1b"):            # &, é en ": de toetsen 1, 2 en 3 op azerty
+            if key in (b"1", b"&", b"\x1b"):            # & é " ' zijn 1 tot 4 op azerty
                 view, painter.top = 1, 0
             elif key in FKEYS:
                 with state.lock:
@@ -684,6 +751,14 @@ def run(state):
                     view, painter.top = names[FKEYS[key]], 0
             elif key in (b"3", b'"'):
                 view, painter.top = 3, 0
+            elif key in (b"4", b"'"):
+                view, painter.top = 4, 0
+            elif view == 4 and state.guard and key.lower() in (b"m", b"g", b"a"):
+                state.guard.toggle({b"m": "push", b"g": "sound", b"a": "wake"}[key.lower()])
+            elif view == 4 and state.guard and key.lower() == b"t":
+                state.guard.jobs.put(state.guard.test)
+            elif isinstance(view, str) and state.guard and key.lower() == b"w":
+                state.guard.jobs.put(lambda name=view: state.guard.do_wake(name, "met de hand"))
             elif key in (b"d", b"D"):
                 painter.c = Dark if painter.c is Light else Light
                 remember(LIGHT, painter.c is Light)

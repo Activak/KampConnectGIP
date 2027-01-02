@@ -4,6 +4,7 @@ Statusscherm voor de staging-cluster, in KampConnect-stijl. Gemaakt voor een Pow
 maar werkt op elke Linux-machine met een scherm en Python 3.
 
 Het toont de nodes, problemen, diensten, websites en een logboek van alles wat uitviel en weer herstelde.
+Valt er iets uit, dan wekt hij de pc, stuurt hij een melding naar uw gsm en speelt hij een geluid.
 Het draait bewust **buiten** de cluster: valt de cluster uit, dan ziet u dat hier nog.
 
 ## Installeren
@@ -16,7 +17,7 @@ su -c "python3 $PWD/waakhond.pyz --install $USER"   # scherm start voortaan vanz
 su -c "systemctl restart getty@tty1"                # nu meteen starten
 ```
 
-De installatie zet Pillow erop, geeft de gebruiker toegang tot het beeldscherm (groep `video`) en logt hem
+De installatie zet Pillow en `alsa-utils` erop, geeft de gebruiker toegang tot beeld en geluid (groepen `video` en `audio`) en logt hem
 op het eerste scherm automatisch in. Wie bij de machine kan, zit dus in die gebruiker.
 Weer uitzetten: `su -c "waakhond --uninstall"`.
 
@@ -26,18 +27,32 @@ Weer uitzetten: `su -c "waakhond --uninstall"`.
 |---|---|
 | `1` / `2` / `3` | overzicht / alle pods / alle meldingen van Kubernetes, voluit (bladeren met de pijltjes) |
 | `F1`, `F2`, ... | alles over die pc: onderdelen, verbruik van het laatste uur, wat erop draait (`Esc` = terug) |
+| `4` | bewaking: `m` meldingen, `g` geluid en `a` automatisch wekken aan of uit, `t` testen |
+| `w` | op de pagina van een pc: die pc nu wekken |
 | `d` | wisselen tussen donker en licht |
 | `r` | nu opnieuw meten |
 | `k` | kleuren omdraaien, als ze verkeerd staan |
 | `q` | stoppen |
 
 - `waakhond --tekst`: tekstversie, bijvoorbeeld via SSH.
-- `waakhond --png scherm.png`: bewaart het scherm als afbeelding. Zet er `pods`, `meldingen`, een nodenaam of `licht` achter.
+- `waakhond --png scherm.png`: bewaart het scherm als afbeelding. Zet er `pods`, `meldingen`, `bewaking`, een nodenaam of `licht` achter.
 - Andere SSH-host: zet `WAAKHOND_HOST`.
+
+## Bewaking
+
+- **Wat telt mee?** Alleen rode problemen die 2 minuten duren (5 minuten als de hele verbinding weg is).
+- **Wekken:** Wake-on-LAN, hoogstens 3 keer met 5 minuten ertussen. Het signaal vertrekt vanaf de server, dus de waakhond
+  hoeft niet in hetzelfde netwerk te staan. Valt de server zelf uit, dan lukt het alleen als de waakhond wel in dat netwerk staat.
+  In het BIOS van elke pc moet Wake-on-LAN aanstaan.
+- **Een pc met opzet uitzetten?** Doe eerst `sudo kubectl cordon <node>`, of zet automatisch wekken uit. Anders start hij weer op.
+- **Meldingen** lopen via [ntfy.sh](https://ntfy.sh), een publieke dienst. De naam van het kanaal is willekeurig en werkt als wachtwoord.
+  Ze staat op pagina 4 en in `~/.config/waakhond.json`, nooit in Git. Een eigen ntfy-server kan via `server` in dat bestand.
+- **Geluid** zwijgt van 22 tot 8 uur (`quiet` in hetzelfde bestand).
+- Alleen het grafische scherm bewaakt; `--tekst` kijkt enkel.
 
 ## Hoe het werkt
 
-- `kern.py` houdt één SSH-verbinding open en vraagt elke 15 seconden de toestand op. Er wordt alleen gelezen
+- `kern.py` houdt één SSH-verbinding open en vraagt elke 15 seconden de toestand op. Aan de cluster verandert niets
   (`kubectl get` en `kubectl top`). Temperaturen, schijven en netwerk komen uit Prometheus. Het type processor
   komt om de tien minuten uit `/proc/cpuinfo`, via `kubectl exec` in de node-exporter van elke pc.
 - Diensten en pods tellen pas als probleem na twee slechte metingen na elkaar. Zo geeft een deploy geen vals alarm.

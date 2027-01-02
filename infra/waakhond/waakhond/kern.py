@@ -35,6 +35,7 @@ METRICS = {
     "rx": "sum by(instance)(rate(node_network_receive_bytes_total{%s}[5m]))" % NIC,
     "tx": "sum by(instance)(rate(node_network_transmit_bytes_total{%s}[5m]))" % NIC,
     "link": "max by(instance)(node_network_speed_bytes{%s}>0)" % NIC,
+    "mac": "max by(instance,device,address)(node_network_info{%s})" % NIC,
     "dmi": "max by(instance,system_vendor,product_name)(node_dmi_info)",
     "drive": 'max by(instance,device,model)(node_disk_info{device=~"sd.*|nvme.*"})',
 }
@@ -97,7 +98,7 @@ class Node:
         self.name, self.status, self.age, self.version = f[0], f[1], f[3], f[4]
         self.system = f[7] if len(f) > 7 else ""
         self.kernel = f[8] if len(f) > 8 else ""
-        self.metrics, self.drives = {}, []
+        self.metrics, self.drives, self.macs = {}, [], []
         self.ip = f[5] if len(f) > 5 else ""
         self.server = "control-plane" in f[2] or "master" in f[2]
         self.ok = self.status.split(",")[0] == "Ready"
@@ -208,6 +209,10 @@ class Snapshot:
                          if w and "filled" not in w.lower() and w.lower() != "default string"
                          and "system manufacturer" not in w.lower() and "system product" not in w.lower()]
                 node.computer = " ".join(words)
+            elif kind == "mac":
+                mac = lab.get("address", "").lower()
+                if re.fullmatch(r"([0-9a-f]{2}:){5}[0-9a-f]{2}", mac) and mac.strip("0:"):
+                    node.macs.append(mac)
             elif kind == "drive":
                 node.drives.append((lab.get("device", ""), lab.get("model", "").replace("_", " ").strip()))
             else:
@@ -219,6 +224,7 @@ class Snapshot:
                     node.metrics[kind] = value
         for n in self.nodes:
             n.drives.sort()
+            n.macs.sort()
             if "temp" in n.metrics:
                 n.temp = round(n.metrics["temp"])
 
@@ -261,7 +267,7 @@ class State:
         self.raw, self.confirmed = None, {}
         self.history, self.keep, self.last_sec = {}, {}, None
         self.version, self.started = 0, time.monotonic()
-        self.proc, self.stop = None, False
+        self.proc, self.stop, self.guard = None, False, None
         try:
             with open(LOG, encoding="utf-8") as f:
                 for line in f.readlines()[-60:]:

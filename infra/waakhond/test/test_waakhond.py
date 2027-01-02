@@ -100,6 +100,58 @@ class Problemen(unittest.TestCase):
         self.assertFalse(any("Opgelost" in e[2] for e in self.st.log))
 
 
+class Bewaking(unittest.TestCase):
+    def setUp(self):
+        import bewaking
+        self.b = bewaking
+        conf = dict(push=True, sound=False, wake=True, quiet=[22, 8], topic="x", server="", macs={"worker-1": ["aa:bb:cc:dd:ee:ff"]})
+        self.g = bewaking.Guard(None, conf)
+        self.nodes = snap(nodes=[NODES[0], NODES[1].replace("Ready", "NotReady")]).nodes
+        self.weg = {"node worker-1": (2, "Node worker-1 is NotReady")}
+
+    def doe(self, t, known, nodes=None, online=True):
+        return self.g.decide(t, known, nodes or self.nodes, online)
+
+    def test_korte_herstart_geeft_niets(self):
+        self.assertEqual(self.doe(0, self.weg), ([], [], []))
+        self.assertEqual(self.doe(60, {}), ([], [], []))
+        self.assertEqual(self.doe(130, self.weg), ([], [], []))
+
+    def test_melden_wekken_en_herstel(self):
+        self.doe(0, self.weg)
+        new, _, rise = self.doe(120, self.weg)
+        self.assertEqual((len(new), rise), (1, [("worker-1", 1)]))
+        self.assertEqual(self.doe(125, self.weg), ([], [], []))
+        gewekt = [self.doe(t, self.weg)[2] for t in range(420, 3000, 60)]
+        self.assertEqual([r for r in gewekt if r], [[("worker-1", 2)], [("worker-1", 3)]])
+        self.assertEqual(self.doe(3000, {})[1], [])
+        self.assertEqual(len(self.doe(3060, {})[1]), 1)
+        self.assertEqual(self.doe(3120, {}), ([], [], []))
+
+    def test_pauze_of_uitgezet_wekt_niet(self):
+        pauze = snap(nodes=[NODES[1].replace("Ready", "NotReady,SchedulingDisabled")]).nodes
+        self.doe(0, self.weg, pauze)
+        self.assertEqual(self.doe(200, self.weg, pauze)[2], [])
+        self.g.config["wake"] = False
+        self.assertEqual(self.doe(300, self.weg)[2], [])
+
+    def test_gele_problemen_tellen_niet(self):
+        geel = {"pod a/b": (1, "Pod a/b: CrashLoopBackOff")}
+        self.doe(0, geel)
+        self.assertEqual(self.doe(999, geel), ([], [], []))
+
+    def test_stille_uren(self):
+        stil = [u for u in range(24) if self.b.quiet_now({"quiet": [22, 8]}, u)]
+        self.assertEqual(stil, [0, 1, 2, 3, 4, 5, 6, 7, 22, 23])
+        self.assertFalse(self.b.quiet_now({"quiet": [0, 0]}, 0))
+
+    def test_geluid_is_geldige_wav(self):
+        import io
+        import wave
+        with wave.open(io.BytesIO(self.b.tune([(440, .1)]))) as w:
+            self.assertEqual((w.getnchannels(), w.getsampwidth(), w.getnframes()), (2, 2, 4410))
+
+
 class Kleuren(unittest.TestCase):
     def test_bytevolgorde(self):
         try:

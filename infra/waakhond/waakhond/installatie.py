@@ -7,6 +7,7 @@ import sys
 
 TARGET = "/usr/local/bin/waakhond"
 DROPIN = "/etc/systemd/system/getty@tty1.service.d/waakhond.conf"
+SOUND = "/etc/modules-load.d/waakhond-geluid.conf"
 MARK = "# waakhond: start het statusscherm op het eerste scherm"
 
 
@@ -15,6 +16,33 @@ def need_root():
         sys.exit("Doe dit als root. Word root met: su -")
     # "su -c" houdt het pad van de gewone gebruiker, zonder usermod en agetty.
     os.environ["PATH"] = "/usr/local/sbin:/usr/sbin:/sbin:" + os.environ.get("PATH", "/usr/bin:/bin")
+
+
+def prepare_sound():
+    """Zet geluid klaar. Mislukt dat, dan werkt de rest gewoon."""
+    if shutil.which("aplay") is None:
+        print("Geluid installeren (alsa-utils)...")
+        if subprocess.call(["apt-get", "install", "-y", "alsa-utils"]) != 0:
+            return print("Dat lukte niet. De waakhond blijft dan stil.")
+
+    def card():
+        try:
+            with open("/proc/asound/cards") as f:
+                return "no soundcards" not in f.read()
+        except OSError:
+            return False
+    if not card() and os.uname().machine.startswith("ppc"):
+        # Oude Macs laden hun geluidsdriver niet altijd vanzelf.
+        subprocess.call(["modprobe", "snd-powermac"])
+        if card():
+            with open(SOUND, "w") as f:
+                f.write("snd-powermac\n")
+    if not card():
+        return print("Geen geluidskaart gevonden. De waakhond blijft stil.")
+    for name in ("Master", "PCM", "Speaker", "PC Speaker"):
+        subprocess.call(["amixer", "-q", "sset", name, "80%", "unmute"],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.call(["alsactl", "store"], stderr=subprocess.DEVNULL)
 
 
 def install(args):
@@ -41,9 +69,10 @@ def install(args):
     if source != TARGET:
         shutil.copyfile(source, TARGET)
     os.chmod(TARGET, 0o755)
-    # De groep video mag rechtstreeks op het beeldscherm tekenen.
-    if subprocess.call(["usermod", "-aG", "video", user.pw_name]) != 0:
-        print("Let op: %s kon niet in de groep video gezet worden." % user.pw_name)
+    prepare_sound()
+    # De groep video mag rechtstreeks op het beeldscherm tekenen, audio mag geluid maken.
+    if subprocess.call(["usermod", "-aG", "video,audio", user.pw_name]) != 0:
+        print("Let op: %s kon niet in de groepen video en audio gezet worden." % user.pw_name)
     agetty = shutil.which("agetty", path="/sbin:/usr/sbin:/bin:/usr/bin") or "/sbin/agetty"
     os.makedirs(os.path.dirname(DROPIN), exist_ok=True)
     with open(DROPIN, "w") as f:
@@ -69,7 +98,7 @@ def install(args):
 
 def uninstall():
     need_root()
-    for path in (DROPIN, TARGET):
+    for path in (DROPIN, TARGET, SOUND):
         if os.path.exists(path):
             os.remove(path)
     subprocess.call(["systemctl", "daemon-reload"])

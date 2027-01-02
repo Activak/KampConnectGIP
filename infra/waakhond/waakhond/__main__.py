@@ -2,7 +2,7 @@
 
   waakhond                     start het scherm
   waakhond --tekst             tekstversie, bijvoorbeeld via SSH
-  waakhond --png BESTAND [pods|meldingen|NODE] [licht]
+  waakhond --png BESTAND [pods|meldingen|bewaking|NODE] [licht]
                                bewaar het scherm als afbeelding
   waakhond --install [NAAM]    start vanzelf bij het opstarten (als root)
   waakhond --uninstall         zet dat weer uit (als root)
@@ -13,6 +13,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from bewaking import Guard  # noqa: E402
 from kern import State  # noqa: E402
 
 
@@ -24,13 +25,14 @@ def main():
     if args[:1] == ["--png"] and len(args) in (2, 3, 4):
         import beeld
         state = State()
+        state.guard = Guard(state)
         state.start()
         end = time.monotonic() + 60
         while time.monotonic() < end and not (state.snap and state.keep
                                                 and (state.sites or not state.snap.hosts)):
             time.sleep(0.5)
         what = [a for a in args[2:] if a != "licht"]
-        beeld.picture(state, args[1], view={"": 1, "pods": 2, "meldingen": 3}.get("".join(what), "".join(what)),
+        beeld.picture(state, args[1], view={"": 1, "pods": 2, "meldingen": 3, "bewaking": 4}.get("".join(what), "".join(what)),
                       light="licht" in args[2:])
         return state.close()
     if args not in ([], ["--tekst"]):
@@ -38,12 +40,15 @@ def main():
     if not sys.stdout.isatty():
         sys.exit("Start dit in een terminal.")
     state = State()
+    # Alleen het echte scherm bewaakt. Anders meldt een tweede venster alles dubbel.
+    guard = state.guard = Guard(state)
     state.start()
     try:
         if not args:
             try:
                 import beeld
                 if beeld.on_console():
+                    guard.start()
                     return beeld.run(state)
             except (ImportError, OSError) as e:
                 print("Geen grafisch scherm (%s), ik toon de tekstversie." % e)
