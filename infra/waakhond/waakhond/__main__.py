@@ -2,7 +2,7 @@
 
   waakhond                     start het scherm
   waakhond --tekst             tekstversie, bijvoorbeeld via SSH
-  waakhond --png BESTAND [pods|meldingen|bewaking|NODE] [licht]
+  waakhond --png BESTAND [pods|meldingen|bewaking|badges|NODE] [licht]
                                bewaar het scherm als afbeelding
   waakhond --install [NAAM]    start vanzelf bij het opstarten (als root)
   waakhond --uninstall         zet dat weer uit (als root)
@@ -32,11 +32,13 @@ def main():
                                                 and (state.sites or not state.snap.hosts)):
             time.sleep(0.5)
         what = [a for a in args[2:] if a != "licht"]
-        beeld.picture(state, args[1], view={"": 1, "pods": 2, "meldingen": 3, "bewaking": 4}.get("".join(what), "".join(what)),
+        beeld.picture(state, args[1], view={"": 1, "pods": 2, "meldingen": 3, "bewaking": 4, "badges": 5}.get("".join(what), "".join(what)),
                       light="licht" in args[2:])
         return state.close()
     if args not in ([], ["--tekst"]):
         sys.exit(__doc__)
+    if os.environ.get("WAAKHOND_TERMINAL") and not args:
+        sys.exit("De waakhond draait al. Typ exit om ernaar terug te gaan.")
     if not sys.stdout.isatty():
         sys.exit("Start dit in een terminal.")
     state = State()

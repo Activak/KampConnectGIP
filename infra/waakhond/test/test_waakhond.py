@@ -152,6 +152,47 @@ class Bewaking(unittest.TestCase):
             self.assertEqual((w.getnchannels(), w.getsampwidth(), w.getnframes()), (2, 2, 4410))
 
 
+class Toegang(unittest.TestCase):
+    def setUp(self):
+        import toegang
+        self.t = toegang
+
+        class Conf(dict):
+            def save(self):
+                pass
+        self.a = toegang.Access(Conf(badges=[], salt=""))
+
+    def test_nummers(self):
+        n = self.t.normalise
+        self.assertEqual(n("0012345678\n"), "0012345678")
+        self.assertEqual(n("\u00e0\u00e0&\u00e9\"'(\u00a7\u00e8!\n"), "0012345678")     # azerty
+        self.assertEqual(n("04:A3:1B:9F\n"), "04a31b9f")
+        for geen in ("dddddddddd", "1", "12345", "hallo daar", "\x1b[A"):
+            self.assertIsNone(n(geen))
+
+    def test_badge_opent_en_sluit_vanzelf(self):
+        self.a.add("0012345678", "Xander")
+        self.assertNotIn("0012345678", repr(self.a.config))
+        self.assertEqual(self.a.tap("0012345678", 100), "Xander")
+        self.assertTrue(self.a.open(399))
+        self.assertFalse(self.a.open(401))
+
+    def test_te_veel_foute_badges(self):
+        self.a.add("0012345678", "Xander")
+        for _ in range(5):
+            self.assertIsNone(self.a.tap("0099999999", 100))
+        self.assertIsNone(self.a.tap("0012345678", 130))
+        self.assertEqual(self.a.tap("0012345678", 161), "Xander")
+
+    def test_toetsen_splitsen(self):
+        try:
+            import beeld
+        except ImportError:
+            self.skipTest("Pillow niet beschikbaar")
+        self.assertEqual(beeld.split_keys("a\x1b[[B\x1b[A\x1b[17~\x1bOPb\x1b"),
+                         ["a", "\x1b[[B", "\x1b[A", "\x1b[17~", "\x1bOP", "b", "\x1b"])
+
+
 class Kleuren(unittest.TestCase):
     def test_bytevolgorde(self):
         try:

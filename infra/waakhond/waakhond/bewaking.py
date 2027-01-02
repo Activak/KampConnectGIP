@@ -37,7 +37,7 @@ class Config(dict):
 
     def __init__(self):
         super().__init__(push=True, sound=True, wake=True, quiet=[22, 8],
-                         server="https://ntfy.sh", topic="", macs={})
+                         server="https://ntfy.sh", topic="", macs={}, badges=[], salt="")
         try:
             with open(CONFIG, encoding="utf-8") as f:
                 self.update(json.load(f))

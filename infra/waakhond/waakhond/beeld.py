@@ -7,6 +7,7 @@ import fcntl
 import io
 import os
 import pkgutil
+import re
 import select
 import signal
 import struct
@@ -17,7 +18,9 @@ import tty
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
+from bewaking import quiet_now
 from kern import EVERY, own_status, seconds, summary
+from toegang import GAP, Access, check_password, node_shell, normalise, own_shell
 
 class Light:
     """Lichte kleuren, uit apps/web/src/styles/tokens.css."""
@@ -69,7 +72,8 @@ class Painter:
         logo = logo.crop(logo.getchannel("A").getbbox())
         h = self.s(92)
         self.logo = logo.resize((round(logo.width * h / logo.height), h), Image.LANCZOS)
-        self.top = 0
+        self.top = self.pick = 0
+        self.popup = self.access = None
 
     def s(self, v):
         return round(v * self.k)
@@ -176,6 +180,9 @@ class Painter:
         nodes = st.snap.nodes if st.snap else []
         self.text(x + s(36), s(99), "%d van %d nodes online" % (sum(n.ok for n in nodes), len(nodes))
                   if nodes else "Wachten op de cluster", 20, self.c.INK2)
+        if self.access and self.access.open(time.monotonic()):
+            right = x + s(36) + self.font("kop", 42).getlength("Waakhond") + s(160)
+            self.chip(right, s(58), "Ontgrendeld", 0, 18)
         now = time.localtime()
         self.text(self.W - m, s(58), time.strftime("%H:%M", now), 54, self.c.INK, "kop", align="r")
         self.text(self.W - m, s(102), "%s %d %s" % (DAYS[now.tm_wday], now.tm_mday, MONTHS[now.tm_mon - 1]),
@@ -192,6 +199,8 @@ class Painter:
             self.messages(st, m, top, self.W - 2 * m, bottom - top)
         elif view == 4:
             self.guard(st, nodes, m, top, self.W - 2 * m, bottom - top)
+        elif view == 5:
+            self.badges(m, top, self.W - 2 * m, bottom - top)
         elif view != 1:
             self.detail(st, nodes, view, m, top, self.W - 2 * m, bottom)
         else:
@@ -201,9 +210,11 @@ class Painter:
             ago = time.time() - (time.monotonic() - st.seen)
             foot += "      Laatste meting %s" % time.strftime("%H:%M:%S", time.localtime(ago))
         self.text(m, self.H - s(32), foot, 17, self.c.INK3, width=self.W * 0.52)
-        self.text(self.W - m, self.H - s(32), "1 overzicht      2 pods      3 meldingen      4 bewaking      F1-F%d pc\u2019s      d %s      q stoppen" % (
+        self.text(self.W - m, self.H - s(32), "1 overzicht      2 pods      3 meldingen      4 bewaking      5 badges      F1-F%d pc\u2019s      d %s      q terminal" % (
                       min(max(len(nodes), 1), 12), "licht" if self.c is Dark else "donker"),
                   17, self.c.INK3, align="r")
+        if self.popup:
+            self.window(*self.popup)
         return self.im
 
     def overview(self, st, nodes, probs, x0, y, width, bottom):
@@ -393,18 +404,20 @@ class Painter:
         rows.append(("In de cluster", "al " + duration(seconds(n.age) or 0)))
         rows = [r for r in rows if r[1]]
         rh = s(35)
-        h = max(s(92 if n.ok else 134) + len(rows) * rh, s(430))
+        h = max(s(138) + len(rows) * rh, s(430))
         lw = round(width * 0.42)
         self.card(x0, y, lw, h)
         self.text(x0 + p, y + s(42), n.name, 28, self.c.INK, "kop", width=lw - s(180))
         paused = n.ok and n.status != "Ready"
         self.chip(x0 + lw - p, y + s(42), "Pauze" if paused else "Aan" if n.ok else "Geen contact",
                   1 if paused else 0 if n.ok else 2)
+        fx, fy = x0 + p, y + h - s(34)
+        fx += self.keycap(fx, fy, "s") + s(10)
+        fx += self.text(fx, fy, "terminal openen", 18, self.c.INK2) + s(32)
         if not n.ok:
-            kw = self.keycap(x0 + p, y + h - s(30), "w") + s(10)
+            fx += self.keycap(fx, fy, "w") + s(10)
             when = st.guard.woken.get(n.name) if st.guard else None
-            self.text(x0 + p + kw, y + h - s(30), "nu wekken" + (", laatst geprobeerd om " + when if when else ""),
-                      18, self.c.INK2)
+            self.text(fx, fy, "nu wekken" + (", laatst om " + when if when else ""), 18, self.c.INK2)
         for i, (label, value) in enumerate(rows):
             cy = y + s(76) + i * rh + rh / 2
             self.text(x0 + p, cy, label, 18, self.c.INK3)
@@ -503,6 +516,83 @@ class Painter:
         if not events:
             self.text(x + p, y + s(92), "Geen waarschuwingen. Kubernetes bewaart ze ongeveer een uur.", 19, self.c.INK2)
         self.logbook(st, x + lw + gap, y, w - lw - gap, h)
+
+    def window(self, ask, typed):
+        """Venster over het scherm heen, voor badges en berichten."""
+        s, kind, what = self.s, ask[0], ask[1]
+        self.im = Image.blend(self.im, Image.new("RGB", self.im.size, self.c.BG), .7)
+        self.d = ImageDraw.Draw(self.im)
+        title, lines, keys = {
+            "badge": ("Houd uw badge voor de lezer", ["Voor %s." % what],
+                      [("Enter", "wachtwoord gebruiken"), ("Esc", "annuleren")]),
+            "nieuw": ("Houd de nieuwe badge voor de lezer", ["Ik onthoud ze daarna onder een naam."],
+                      [("Esc", "annuleren")]),
+            "naam": ("Hoe heet deze badge?", ["Bijvoorbeeld de naam van wie ze draagt."],
+                     [("Enter", "bewaren"), ("Esc", "annuleren")]),
+            "weg": ("Badge %s verwijderen?" % what, ["Daarna opent ze geen terminals meer."],
+                    [("j", "verwijderen"), ("Esc", "annuleren")]),
+        }.get(kind, (what, [], []))
+        w, pad = s(860), s(48)
+        big = self.wrap(title, "kop", 34, w - 2 * pad, 3)
+        h = 2 * pad + len(big) * s(46) + len(lines) * s(40) + (s(96) if kind == "naam" else 0) + (s(62) if keys else 0)
+        x, y = (self.W - w) / 2, (self.H - h) / 2
+        self.card(x, y, w, h, edge=self.c.LEVEL[0][0])
+        cy = y + pad + s(20)
+        for line in big:
+            self.text(x + pad, cy, line, 34, kind="kop", width=w - 2 * pad)
+            cy += s(46)
+        for line in lines:
+            self.text(x + pad, cy, line, 21, self.c.INK2, width=w - 2 * pad)
+            cy += s(40)
+        if kind == "naam":
+            self.rrect(x + pad, cy, w - 2 * pad, s(70), s(12), self.c.BG2)
+            tw = self.text(x + pad + s(20), cy + s(35), typed, 28, kind="medium")
+            self.rrect(x + pad + s(23) + tw, cy + s(16), s(3), s(38), 0, self.c.LEVEL[0][0])
+            cy += s(96)
+        kx = x + pad
+        for key, label in keys:
+            kx += self.keycap(kx, cy + s(24), key) + s(10)
+            kx += self.text(kx, cy + s(24), label, 19, self.c.INK2) + s(36)
+
+    def badges(self, x, y, w, h):
+        s, p, gap = self.s, self.s(32), self.s(16)
+        lw = round((w - gap) * .56)
+        rows = self.access.badges if self.access else []
+        self.card(x, y, lw, h)
+        self.text(x + p, y + s(50), "Badges", 28, kind="kop")
+        if not rows:
+            for i, line in enumerate(("Er is nog geen badge geregistreerd.",
+                                      "De eerste keer vraagt de waakhond uw wachtwoord.")):
+                self.text(x + p, y + s(120) + i * s(36), line, 20, self.c.INK2)
+        rh = s(76)
+        fit = max(1, int((h - s(180)) // rh))
+        self.pick = max(0, min(self.pick, len(rows) - 1))
+        first = max(0, self.pick - fit + 1)
+        for i, b in enumerate(rows[first:first + fit]):
+            cy, on = y + s(92) + i * rh, first + i == self.pick
+            if on:
+                self.rrect(x + s(16), cy, lw - s(32), rh - s(6), s(12), self.c.LEVEL[0][2])
+            self.text(x + p, cy + s(24), b["name"], 22, kind="half", width=lw - 2 * p)
+            self.text(x + p, cy + s(52), "Geregistreerd op %s. %s" % (
+                b["since"], "Laatst gebruikt op " + b["used"] if b["used"] else "Nog niet gebruikt."), 17, self.c.INK2)
+        fx, fy = x + p, y + h - s(44)
+        for key, label in [("n", "nieuwe badge")] + ([("x", "gekozen badge verwijderen")] if rows else []):
+            fx += self.keycap(fx, fy, key) + s(10)
+            fx += self.text(fx, fy, label, 19, self.c.INK2) + s(36)
+
+        rx, rw = x + lw + gap, w - lw - gap
+        self.card(rx, y, rw, h)
+        self.text(rx + p, y + s(50), "Terminals openen", 28, kind="kop")
+        cy = y + s(112)
+        for note in ("Tik met uw badge. De terminals zijn dan 5 minuten open.",
+                     "Kies een pc met F1, F2, enzovoort, en druk op s. Met q krijgt u de opdrachtregel van de waakhond zelf.",
+                     "Typ exit om terug te keren naar dit scherm.",
+                     "Nog eens tikken zet alles weer op slot. Een vergeten terminal sluit na een halfuur vanzelf.",
+                     "Badge vergeten? Druk op Enter als hij erom vraagt, en gebruik uw wachtwoord."):
+            for line in self.wrap(note, "gewoon", 20, rw - 2 * p, 4):
+                self.text(rx + p, cy, line, 20, width=rw - 2 * p)
+                cy += s(31)
+            cy += s(16)
 
     def guard(self, st, nodes, x, y, w, h):
         """Instellingen van de bewaking, en hoe u de meldingen op een gsm krijgt."""
@@ -689,9 +779,8 @@ LIGHT = os.path.expanduser("~/.config/waakhond-licht")
 
 # F1 tot F12: de Linux-console stuurt voor F1-F5 iets anders dan een gewone terminal.
 FKEYS = {code: i for codes in (
-    [b"\x1b[[" + bytes([65 + i]) for i in range(5)],
-    [b"\x1bOP", b"\x1bOQ", b"\x1bOR", b"\x1bOS", b"\x1b[15~", b"\x1b[17~", b"\x1b[18~", b"\x1b[19~",
-     b"\x1b[20~", b"\x1b[21~", b"\x1b[23~", b"\x1b[24~"]) for i, code in enumerate(codes)}
+    ["\x1b[[" + c for c in "ABCDE"],
+    ["\x1bOP", "\x1bOQ", "\x1bOR", "\x1bOS"] + ["\x1b[%d~" % n for n in (15, 17, 18, 19, 20, 21, 23, 24)]) for i, code in enumerate(codes)}
 
 
 def remember(path, on):
@@ -706,85 +795,260 @@ def remember(path, on):
         pass
 
 
-def run(state):
-    fb = Framebuffer()
-    painter = Painter(fb.w, fb.h)
-    mine = os.path.basename(os.ttyname(0))
-    flip, view, sig = os.path.exists(FLIP), 1, None
-    painter.c = Light if os.path.exists(LIGHT) else Dark
-    old = termios.tcgetattr(0)
+def split_keys(text):
+    """Verdeelt ingelezen tekst in losse toetsen; een speciale toets blijft heel."""
+    return re.findall(r"\x1b\[\[[A-E]|\x1b\[[0-9;]*[A-Za-z~]|\x1bO[A-Za-z]|.", text, re.S)
 
-    def bye(*_):
-        raise KeyboardInterrupt
-    for num in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(num, bye)
-    try:
-        tty.setcbreak(0)
-        fcntl.ioctl(0, 0x4B3A, 1)       # KDSETMODE, KD_GRAPHICS: geen tekst of cursor erdoor
-        while True:
-            try:
-                with open("/sys/class/tty/tty0/active") as f:
-                    visible = f.read().strip() == mine
-            except OSError:
-                visible = True
-            if not visible:             # Alt+F2: laat het andere scherm met rust
-                sig = fb.last = None
-            else:
-                with state.lock:
-                    new = (state.version, state.online(), len(state.log), time.strftime("%H:%M"),
-                           view, painter.top, flip, painter.c)
-                    im = painter.paint(state, view) if new != sig else None
-                if im:
-                    fb.show(im, flip)
-                    sig = new
-            if not select.select([0], [], [], 1)[0]:
-                continue
-            key = os.read(0, 32)
-            if key in (b"q", b"Q"):
-                return
-            if key in (b"1", b"&", b"\x1b"):            # & é " ' zijn 1 tot 4 op azerty
-                view, painter.top = 1, 0
-            elif key in FKEYS:
-                with state.lock:
-                    names = [n.name for n in state.snap.nodes] if state.snap else []
-                if FKEYS[key] < len(names):
-                    view, painter.top = names[FKEYS[key]], 0
-            elif key in (b"3", b'"'):
-                view, painter.top = 3, 0
-            elif key in (b"4", b"'"):
-                view, painter.top = 4, 0
-            elif view == 4 and state.guard and key.lower() in (b"m", b"g", b"a"):
-                state.guard.toggle({b"m": "push", b"g": "sound", b"a": "wake"}[key.lower()])
-            elif view == 4 and state.guard and key.lower() == b"t":
-                state.guard.jobs.put(state.guard.test)
-            elif isinstance(view, str) and state.guard and key.lower() == b"w":
-                state.guard.jobs.put(lambda name=view: state.guard.do_wake(name, "met de hand"))
-            elif key in (b"d", b"D"):
-                painter.c = Dark if painter.c is Light else Light
-                remember(LIGHT, painter.c is Light)
-            elif key in (b"2", "\u00e9".encode(), b"\xe9"):
-                view, painter.top = 2, 0
-            elif key in (b"r", b"R"):
-                state.refresh()
-            elif key in (b"k", b"K"):                   # kleuren verkeerd? Draai de bytes om
-                flip = not flip
-                remember(FLIP, flip)
-            elif key in (b"\x1b[A", b"\x1bOA"):
-                painter.top = max(0, painter.top - 1)
-            elif key in (b"\x1b[B", b"\x1bOB"):
-                painter.top += 1
-            elif key == b"\x1b[5~":
-                painter.top = max(0, painter.top - 20)
-            elif key == b"\x1b[6~":
-                painter.top += 20
-    finally:
+
+class Screen:
+    """De schermlus: toetsen en badges lezen, tekenen, en terminals openen."""
+
+    def __init__(self, state):
+        self.st, self.guard = state, state.guard
+        self.access = Access(self.guard.config)
+        self.fb = Framebuffer()
+        self.p = Painter(self.fb.w, self.fb.h)
+        self.p.access = self.access
+        self.p.c = Light if os.path.exists(LIGHT) else Dark
+        self.flip, self.view, self.sig = os.path.exists(FLIP), 1, None
+        self.mine = os.path.basename(os.ttyname(0))
+        self.old = termios.tcgetattr(0)
+        # Wat er over het scherm heen staat: badge (wachten), nieuw, naam of bericht.
+        self.ask, self.then, self.until = None, None, 0
+        self.code, self.typed = "", ""
+
+    # --- scherm en terminal ---
+
+    def graphics(self, on):
+        """Wisselt tussen ons beeld en de gewone tekstconsole."""
+        if on:
+            tty.setcbreak(0)
+            termios.tcflush(0, termios.TCIFLUSH)
         try:
-            fcntl.ioctl(0, 0x4B3A, 0)   # KD_TEXT
+            fcntl.ioctl(0, 0x4B3A, 1 if on else 0)      # KDSETMODE: KD_GRAPHICS of KD_TEXT
         except OSError:
             pass
-        termios.tcsetattr(0, termios.TCSADRAIN, old)
-        sys.stdout.write("\x1b[2J\x1b[H")
-        sys.stdout.flush()
+        if not on:
+            termios.tcsetattr(0, termios.TCSADRAIN, self.old)
+            sys.stdout.write("\x1b[0m\x1b[2J\x1b[H\x1b[?25h")
+            sys.stdout.flush()
+        self.sig = self.fb.last = None
+
+    def in_text(self, job):
+        keep = signal.signal(signal.SIGINT, signal.SIG_IGN)
+        self.graphics(False)
+        try:
+            return job()
+        finally:
+            self.graphics(True)
+            signal.signal(signal.SIGINT, keep)
+
+    def draw(self):
+        try:
+            with open("/sys/class/tty/tty0/active") as f:
+                if f.read().strip() != self.mine:       # Alt+F2: laat het andere scherm met rust
+                    self.sig = self.fb.last = None
+                    return
+        except OSError:
+            pass
+        now = time.monotonic()
+        if self.ask and self.until and now > self.until:
+            self.ask = None
+        with self.st.lock:
+            new = (self.st.version, self.st.online(), len(self.st.log), time.strftime("%H:%M"), self.view,
+                   self.p.top, self.p.pick, self.flip, self.p.c, self.ask, self.typed, self.access.open(now),
+                   len(self.access.badges))
+            im = None
+            if new != self.sig:
+                self.p.popup = self.ask and (self.ask, self.typed)
+                im = self.p.paint(self.st, self.view)
+        if im:
+            self.fb.show(im, self.flip)
+            self.sig = new
+
+    def read(self):
+        """Geeft ("badge", nummer) of losse ("toets", teken)."""
+        if not select.select([0], [], [], 1)[0]:
+            return []
+        raw = os.read(0, 256)
+        while len(raw) < 256 and not raw.startswith(b"\x1b") and select.select([0], [], [], GAP)[0]:
+            raw += os.read(0, 256)
+        text = raw.decode("utf-8", "replace")
+        code = normalise(text)
+        if code:
+            return [("badge", code)]
+        keys = split_keys(text)
+        return [("toets", k) for k in (keys[:1] if len(set(keys)) == 1 else keys)]
+
+    # --- toegang ---
+
+    def note(self, good, text):
+        with self.st.lock:
+            self.st.note(good, text)
+            self.st.version += 1
+
+    def show(self, text, sec=5):
+        self.ask, self.typed, self.until = ("bericht", text), "", time.monotonic() + sec
+
+    def beep(self):
+        if self.guard.config["sound"] and not quiet_now(self.guard.config, time.localtime().tm_hour):
+            self.guard.jobs.put(lambda: self.guard.sound.play("goed"))
+
+    def need(self, what, job):
+        """Voert job uit als het open is, en vraagt anders eerst een badge of wachtwoord."""
+        if self.access.open(time.monotonic()):
+            return job()
+        self.ask, self.then, self.typed = ("badge", what), job, ""
+        self.until = time.monotonic() + 30
+
+    def unlocked(self):
+        job, self.ask, self.then = self.then if self.ask and self.ask[0] == "badge" else None, None, None
+        if job:
+            job()
+
+    def badge(self, code):
+        now = time.monotonic()
+        kind = self.ask[0] if self.ask else None
+        if kind == "naam":
+            return
+        if kind == "nieuw":
+            known = self.access.find(code)
+            if known:
+                return self.show("Deze badge is al bekend als %s." % known["name"])
+            self.ask, self.code, self.typed, self.until = ("naam", ""), code, "", now + 120
+            return
+        if kind != "badge" and self.access.open(now):
+            self.access.lock()                          # nog eens tikken doet weer op slot
+            return self.show("Op slot.", 3)
+        name = self.access.tap(code, now)
+        if name:
+            self.beep()
+            self.note(True, "Ontgrendeld met badge %s" % name)
+            if kind == "badge":
+                return self.unlocked()
+            return self.show("Welkom, %s. De terminals zijn 5 minuten open." % name)
+        if now < self.access.blocked:
+            self.note(False, "Te veel onbekende badges, een minuut op slot")
+            return self.show("Te vaak een onbekende badge. Wacht een minuut.")
+        self.note(False, "Onbekende badge geweigerd")
+        self.show("Deze badge ken ik niet. Registreren kan op pagina 5.")
+
+    def password(self):
+        if self.in_text(check_password):
+            self.access.unlock("wachtwoord", time.monotonic())
+            self.note(True, "Ontgrendeld met wachtwoord")
+            self.unlocked()
+        else:
+            self.note(False, "Fout wachtwoord")
+            self.show("Dat wachtwoord klopt niet.")
+
+    def terminal(self, name):
+        with self.st.lock:
+            node = next((n for n in self.st.snap.nodes if n.name == name), None) if self.st.snap else None
+        if name and node is None:
+            return
+        self.note(True, "Terminal op %s, door %s" % (name or "de waakhond", self.access.who))
+        self.in_text(own_shell if name is None else lambda: node_shell(node))
+        self.access.unlock(self.access.who, time.monotonic())
+
+    def new_badge(self):
+        self.ask, self.typed, self.until = ("nieuw", ""), "", time.monotonic() + 30
+
+    def drop_badge(self, index):
+        if index < len(self.access.badges):
+            name = self.access.remove(index)
+            self.note(True, "Badge %s verwijderd" % name)
+            self.show("Badge %s is verwijderd." % name)
+
+    def popup_key(self, key):
+        """Toetsen terwijl er een venster openstaat. Geeft False als het gewoon verder mag."""
+        kind = self.ask[0]
+        if kind == "bericht":
+            self.ask = None
+            return key in ("\x1b", "\n", "\r")
+        if key == "\x1b":
+            self.ask = self.then = None
+        elif kind == "badge" and key in "\r\n":
+            self.password()
+        elif kind == "weg" and key in "jJ":
+            index, self.ask = self.ask[2], None
+            self.drop_badge(index)
+        elif kind == "weg":
+            self.ask = None
+        elif kind == "naam":
+            if key in "\r\n" and self.typed.strip():
+                name = self.typed.strip()
+                self.access.add(self.code, name)
+                self.code = ""
+                self.beep()
+                self.note(True, "Badge %s geregistreerd" % name)
+                self.show("Badge %s werkt vanaf nu." % name)
+            elif key in "\x7f\b":
+                self.typed = self.typed[:-1]
+            elif len(key) == 1 and key.isprintable() and len(self.typed) < 24:
+                self.typed += key
+        return True
+
+    def key(self, key):
+        p, low = self.p, key.lower()
+        if self.ask and self.popup_key(key):
+            return
+        pages = {"1": 1, "&": 1, "\x1b": 1, "2": 2, "\u00e9": 2, "3": 3, '"': 3, "4": 4, "'": 4, "5": 5, "(": 5}
+        if key in pages:                # & \u00e9 " ' ( zijn 1 tot 5 op azerty
+            self.view, p.top, p.pick = pages[key], 0, 0
+        elif key in FKEYS:
+            with self.st.lock:
+                names = [n.name for n in self.st.snap.nodes] if self.st.snap else []
+            if FKEYS[key] < len(names):
+                self.view, p.top = names[FKEYS[key]], 0
+        elif low == "q":
+            self.need("de opdrachtregel van de waakhond", lambda: self.terminal(None))
+        elif self.view == 4 and low in "mga":
+            self.guard.toggle({"m": "push", "g": "sound", "a": "wake"}[low])
+        elif self.view == 4 and low == "t":
+            self.guard.jobs.put(self.guard.test)
+        elif self.view == 5 and low == "n":
+            self.need("een nieuwe badge te registreren", self.new_badge)
+        elif self.view == 5 and low == "x" and p.pick < len(self.access.badges):
+            i = p.pick
+            self.need("een badge te verwijderen", lambda: self.confirm(i))
+        elif self.view == 5 and key in ("\x1b[A", "\x1b[B"):
+            p.pick = max(0, min(len(self.access.badges) - 1, p.pick + (1 if key == "\x1b[B" else -1)))
+        elif isinstance(self.view, str) and low == "w":
+            self.guard.jobs.put(lambda name=self.view: self.guard.do_wake(name, "met de hand"))
+        elif isinstance(self.view, str) and low == "s":
+            self.need("een terminal op %s" % self.view, lambda name=self.view: self.terminal(name))
+        elif low == "d":
+            p.c = Dark if p.c is Light else Light
+            remember(LIGHT, p.c is Light)
+        elif low == "r":
+            self.st.refresh()
+        elif low == "k":                # kleuren verkeerd? Draai de bytes om
+            self.flip = not self.flip
+            remember(FLIP, self.flip)
+        elif key in ("\x1b[A", "\x1b[B", "\x1b[5~", "\x1b[6~"):
+            p.top = max(0, p.top + {"A": -1, "B": 1}.get(key[-1], -20 if "5" in key else 20))
+
+    def confirm(self, index):
+        self.ask, self.until = ("weg", self.access.badges[index]["name"], index), time.monotonic() + 20
+
+    def loop(self):
+        def bye(*_):
+            raise KeyboardInterrupt
+        for num in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(num, bye)
+        try:
+            self.graphics(True)
+            while True:
+                self.draw()
+                for kind, value in self.read():
+                    self.badge(value) if kind == "badge" else self.key(value)
+        finally:
+            self.graphics(False)
+
+
+def run(state):
+    Screen(state).loop()
 
 
 def picture(state, path, size=(1920, 1200), view=1, light=False):
@@ -792,4 +1056,5 @@ def picture(state, path, size=(1920, 1200), view=1, light=False):
     with state.lock:
         painter = Painter(*size)
         painter.c = Light if light else Dark
+        painter.access = Access(state.guard.config) if state.guard else None
         painter.paint(state, view).save(path)

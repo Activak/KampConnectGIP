@@ -1,6 +1,7 @@
 """Laat het scherm vanzelf starten op het eerste scherm van de machine."""
 import os
 import pwd
+import re
 import shutil
 import subprocess
 import sys
@@ -45,6 +46,25 @@ def prepare_sound():
     subprocess.call(["alsactl", "store"], stderr=subprocess.DEVNULL)
 
 
+def write_profile(user):
+    """Start het scherm bij het inloggen op tty1. Er komt nooit een gewone opdrachtregel tevoorschijn:
+    exec vervangt de shell, en Ctrl+C werkt pas weer binnen een terminal."""
+    path = os.path.join(user.pw_dir, ".bash_profile")
+    try:
+        with open(path) as f:
+            rest = f.read()
+    except FileNotFoundError:
+        rest = "[ -f ~/.profile ] && . ~/.profile\n"
+    rest = re.sub(r"\n?%s\nif .*?\nfi\n" % re.escape(MARK), "", rest, flags=re.S)
+    block = ('%s\nif [ "$(tty)" = /dev/tty1 ] && [ -x %s ]; then\n'
+             "    trap '' INT QUIT TSTP\n"
+             "    setterm --blank 0 --powersave off 2>/dev/null\n"
+             "    exec %s\nfi\n" % (MARK, TARGET, TARGET))
+    with open(path, "w") as f:
+        f.write(block + rest)
+    os.chown(path, user.pw_uid, user.pw_gid)
+
+
 def install(args):
     need_root()
     source = os.path.abspath(sys.argv[0])
@@ -78,18 +98,7 @@ def install(args):
     with open(DROPIN, "w") as f:
         f.write("[Service]\nExecStart=\nExecStart=-%s --autologin %s --noclear %%I $TERM\n"
                 % (agetty, user.pw_name))
-    profile = os.path.join(user.pw_dir, ".bash_profile")
-    if not os.path.exists(profile):
-        with open(profile, "w") as f:
-            f.write("[ -f ~/.profile ] && . ~/.profile\n")
-        os.chown(profile, user.pw_uid, user.pw_gid)
-    with open(profile) as f:
-        known = MARK in f.read()
-    if not known:
-        with open(profile, "a") as f:
-            f.write('\n%s\nif [ "$(tty)" = /dev/tty1 ] && [ -x %s ]; then\n'
-                    "    setterm --blank 0 --powersave off 2>/dev/null\n"
-                    "    %s\nfi\n" % (MARK, TARGET, TARGET))
+    write_profile(user)
     subprocess.call(["systemctl", "daemon-reload"])
     print("Klaar. Het scherm start voortaan vanzelf, met gebruiker %s." % user.pw_name)
     print("Nu meteen starten:  systemctl restart getty@tty1")
