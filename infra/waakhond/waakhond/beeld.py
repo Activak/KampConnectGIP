@@ -13,14 +13,16 @@ import signal
 import struct
 import sys
 import termios
+import threading
 import time
 import tty
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
+from beheer import Logs, follow, restart
 from bewaking import quiet_now
 from kern import EVERY, own_status, seconds, summary
-from toegang import GAP, Access, check_password, node_shell, normalise, own_shell
+from toegang import GAP, Access, check_password, node_shell, normalise, own_shell, session
 
 class Light:
     """Lichte kleuren, uit apps/web/src/styles/tokens.css."""
@@ -73,7 +75,8 @@ class Painter:
         h = self.s(92)
         self.logo = logo.resize((round(logo.width * h / logo.height), h), Image.LANCZOS)
         self.top = self.pick = 0
-        self.popup = self.access = None
+        self.popup = self.access = self.logs = None
+        self.ours, self.chosen, self.shown = True, None, []   # ours: alleen KampConnect tonen
 
     def s(self, v):
         return round(v * self.k)
@@ -193,7 +196,9 @@ class Painter:
         self.text(cx + cw / 2, s(75), title, 28, "#ffffff", "half", align="m")
 
         top, bottom = s(144), self.H - s(64)
-        if view == 2:
+        if self.logs:
+            self.log(m, top, self.W - 2 * m, bottom - top)
+        elif view == 2:
             self.pods(st, m, top, self.W - 2 * m, bottom - top)
         elif view == 3:
             self.messages(st, m, top, self.W - 2 * m, bottom - top)
@@ -209,9 +214,9 @@ class Painter:
         if st.seen:
             ago = time.time() - (time.monotonic() - st.seen)
             foot += "      Laatste meting %s" % time.strftime("%H:%M:%S", time.localtime(ago))
-        self.text(m, self.H - s(32), foot, 17, self.c.INK3, width=self.W * 0.52)
-        self.text(self.W - m, self.H - s(32), "1 overzicht      2 pods      3 meldingen      4 bewaking      5 badges      F1-F%d pc\u2019s      d %s      q terminal" % (
-                      min(max(len(nodes), 1), 12), "licht" if self.c is Dark else "donker"),
+        self.text(m, self.H - s(32), foot, 17, self.c.INK3, width=self.W * 0.45)
+        self.text(self.W - m, self.H - s(32), "1 overzicht      2 pods      3 meldingen      4 bewaking      5 badges      F1-F%d pc\u2019s      f %s      d %s      q terminal" % (
+                      min(max(len(nodes), 1), 12), "alles" if self.ours else "KampConnect", "licht" if self.c is Dark else "donker"),
                   17, self.c.INK3, align="r")
         if self.popup:
             self.window(*self.popup)
@@ -253,7 +258,7 @@ class Painter:
         self.work(st, x0, y, a, room)
         self.sites(st, x0 + a + gap, y, b, room)
         c = width - a - b - 2 * gap
-        events = (st.snap.events[::-1] if st.snap else [])[:4]
+        events = (self.only(st.snap.events[::-1], lambda e: e[1]) if st.snap else [])[:4]
         eh = s(76) + len(events) * s(54) if events else 0
         if eh > room / 2:
             eh = 0
@@ -284,9 +289,11 @@ class Painter:
     def work(self, st, x, y, w, h):
         s, p = self.s, self.s(24)
         self.card(x, y, w, h)
-        work = st.snap.work if st.snap else []
-        self.title(x + p, y + s(38), "Diensten", "%d van %d draaien" % (
+        work = self.only(st.snap.work, lambda k: k[0]) if st.snap else []
+        self.title(x + p, y + s(38), "Diensten van KampConnect" if self.ours else "Diensten", "%d van %d draaien" % (
             sum(k[2] >= k[3] for k in work), len(work)) if work else "")
+        if st.snap and not work:
+            self.text(x + p, y + s(88), "Geen diensten gevonden. Druk op f om alles te tonen.", 19, self.c.INK2)
         groups = {}
         for ns, name, have, want in work:
             groups.setdefault(ns, []).append((name, have, want))
@@ -490,7 +497,7 @@ class Painter:
         s, p, gap = self.s, self.s(24), self.s(16)
         lw = round(w * 0.66)
         self.card(x, y, lw, h)
-        events = st.snap.events[::-1] if st.snap else []
+        events = self.only(st.snap.events[::-1], lambda e: e[1]) if st.snap else []
         self.top = max(0, min(self.top, len(events) - 1))
         inner, cy, end = lw - 2 * p - s(24), y + s(76), y + h - s(20)
         shown = 0
@@ -514,7 +521,8 @@ class Painter:
             note = "%d tot %d van %d, blader met de pijltjes" % (self.top + 1, self.top + shown, len(events))
         self.title(x + p, y + s(38), "Kubernetes meldt", note if events else "")
         if not events:
-            self.text(x + p, y + s(92), "Geen waarschuwingen. Kubernetes bewaart ze ongeveer een uur.", 19, self.c.INK2)
+            self.text(x + p, y + s(92), "Geen waarschuwingen%s. Kubernetes bewaart ze ongeveer een uur." % (
+                " voor KampConnect" if self.ours else ""), 19, self.c.INK2)
         self.logbook(st, x + lw + gap, y, w - lw - gap, h)
 
     def window(self, ask, typed):
@@ -531,6 +539,9 @@ class Painter:
                      [("Enter", "bewaren"), ("Esc", "annuleren")]),
             "weg": ("Badge %s verwijderen?" % what, ["Daarna opent ze geen terminals meer."],
                     [("j", "verwijderen"), ("Esc", "annuleren")]),
+            "herstart": (what, ["De dienst kan even onbereikbaar zijn. Een database ook.",
+                                "Hij start met de nieuwste versie van zijn image, als die er is."],
+                         [("j", "herstarten"), ("Esc", "annuleren")]),
         }.get(kind, (what, [], []))
         w, pad = s(860), s(48)
         big = self.wrap(title, "kop", 34, w - 2 * pad, 3)
@@ -616,12 +627,16 @@ class Painter:
         self.text(x + p, cy, "3.", 20, self.c.INK3, "half")
         w1 = self.text(x + p + s(34), cy, "Druk hier op", 20) + s(44)
         w1 += self.keycap(x + p + w1, cy, "t") + s(10)
-        self.text(x + p + w1, cy, "om het te testen.", 20)
+        w1 += self.text(x + p + w1, cy, "voor een gewone test, of op", 20) + s(10)
+        w1 += self.keycap(x + p + w1, cy, "c") + s(10)
+        self.text(x + p + w1, cy, "voor een kritieke.", 20)
         cy += s(64)
         for note in ("De naam is een wachtwoord: wie ze kent, kan meelezen. Zet ze dus niet online.",
                      "De meldingen lopen via %s. Ze bevatten namen van pc\u2019s, diensten en websites." % host,
-                     "U krijgt alleen rode problemen die 2 minuten duren, en een bericht als ze opgelost zijn."):
-            for line in self.wrap(note, "gewoon", 18, lw - 2 * p, 2):
+                     "U krijgt alleen rode problemen die 2 minuten duren, en een bericht als ze opgelost zijn.",
+                     "Kritiek is: een pc die uitvalt, of geen verbinding met de cluster. Die krijgen de hoogste prioriteit. "
+                     "Of ze door de stille modus breken, stelt u in op uw gsm."):
+            for line in self.wrap(note, "gewoon", 18, lw - 2 * p, 3):
                 self.text(x + p, cy, line, 18, self.c.INK2, width=lw - 2 * p)
                 cy += s(28)
             cy += s(10)
@@ -654,20 +669,92 @@ class Painter:
             if n.name in g.woken:
                 self.text(rx + rw - p, cy, "gewekt om " + g.woken[n.name], 17, self.c.INK3, align="r")
 
+    def only(self, rows, space):
+        """Houdt alleen KampConnect over, als het filter aanstaat."""
+        return [r for r in rows if space(r).startswith("kampconnect")] if self.ours else list(rows)
+
+    def log(self, x, y, w, h):
+        """De logs van een pod, met de nieuwste regel onderaan."""
+        s, p, g = self.s, self.s(24), self.logs
+        self.card(x, y, w, h)
+        rows = g.rows()
+        full = g.before if g.old else g.now
+        errors = sum(r[2] == 2 for r in full)
+        self.text(x + p, y + s(42), g.name, 26, kind="kop", width=w * .55)
+        self.chip(x + w - p, y + s(42), "%d %s" % (errors, "foutregel" if errors == 1 else "foutregels") if errors
+                  else "Geen fouten", 2 if errors else 0)
+        self.text(x + p, y + s(78), "%s, %s, opgehaald om %s" % (
+            g.ns, "van voor de laatste herstart" if g.old else "nu", g.at), 18, self.c.INK2)
+        cy = y + s(104)
+        for line in g.why[:3]:
+            self.rrect(x + p, cy, w - 2 * p, s(38), s(10), self.c.LEVEL[2][2])
+            self.text(x + p + s(16), cy + s(19), line, 18, self.c.LEVEL[2][1], "medium", width=w - 2 * p - s(32))
+            cy += s(46)
+        top, fy = cy + s(6), y + h - s(36)
+        self.d.line((x + p, fy - s(32), x + w - p, fy - s(32)), fill=self.c.LINE, width=1)
+        fx = x + p
+        for key, label in (("Esc", "terug"), ("\u2191\u2193", "bladeren"), ("e", "alles" if g.only else "alleen fouten"),
+                           ("o", "nu" if g.old else "voor de herstart"), ("r", "opnieuw ophalen"), ("v", "live volgen"),
+                           ("h", "herstarten")):
+            fx += self.keycap(fx, fy, key) + s(8)
+            fx += self.text(fx, fy, label, 18, self.c.INK2) + s(28)
+        if not rows:
+            self.text(x + p, top + s(24), "Geen foutregels gevonden." if g.only and full else
+                      "Er is geen log van voor de herstart." if g.old else "Deze pod heeft nog niets gelogd.", 19, self.c.INK2)
+            return
+        g.back = max(0, min(g.back, len(rows) - 1))
+        # Van onder naar boven vullen: alleen zichtbare regels worden afgebroken, dat spaart de G5.
+        boxes = len({r[1] for r in full}) > 1
+        tx, rh, cy = x + p + s(100), s(25), fy - s(44)
+        for when, box, level, body in rows[len(rows) - 1 - g.back::-1]:
+            lines = self.wrap(("%s: " % box if boxes else "") + body, "gewoon", 17, w - 2 * p - s(112), 5)
+            need = len(lines) * rh + s(3)
+            if cy - need < top:
+                break
+            cy -= need
+            if level == 2:
+                self.rrect(x + s(12), cy, w - s(24), need - s(1), s(6), self.c.ALARM)
+            self.text(x + p, cy + rh / 2, when, 15, self.c.INK3)
+            for i, line in enumerate(lines):
+                self.text(tx, cy + i * rh + rh / 2, line, 17, self.c.LEVEL[level][1] if level else None,
+                          width=w - 2 * p - s(112))
+        if g.back:
+            self.text(x + w - p, fy, "nog %d nieuwere" % g.back, 17, self.c.INK3, align="r")
+
     def pods(self, st, x, y, w, h):
         self.table(st, st.snap.pods if st.snap else [], "Pods", x, y, w, h)
 
     def table(self, st, pods, title, x, y, w, h, single=False):
         s, p = self.s, self.s(24)
         self.card(x, y, w, h)
-        pods = sorted(pods, key=lambda q: (not q.bad, not q.ns.startswith("kampconnect"), q.ns, q.name))
+        total = len(pods)
+        pods = sorted(self.only(pods, lambda q: q.ns),
+                      key=lambda q: (not q.bad, not q.ns.startswith("kampconnect"), q.ns, q.name))
         rh = s(34)
         fit = max(1, int((h - s(112)) // rh))
-        self.top = max(0, min(self.top, len(pods) - fit))
+        # De keuze volgt de pod, ook als de lijst intussen verschuift.
+        keys = [(q.ns, q.name) for q in pods]
+        self.pick = keys.index(self.chosen) if self.chosen in keys else max(0, min(self.pick, len(pods) - 1))
+        self.chosen, self.shown = keys[self.pick] if keys else None, pods
+        self.top = max(0, min(max(self.pick - fit + 1, min(self.top, self.pick)), len(pods) - fit))
         note = "%d pods" % len(pods) if len(pods) != 1 else "1 pod"
+        if self.ours:
+            note = "%d van %d, alleen KampConnect" % (len(pods), total)
         if len(pods) > fit:
-            note = "%d tot %d van %d, blader met de pijltjes" % (self.top + 1, self.top + fit, len(pods))
-        self.title(x + p, y + s(38), title, note)
+            note += ", meer met de pijltjes"
+        bad = sum(q.bad for q in pods)
+        hints = [("f", "alles tonen" if self.ours else "alleen KampConnect")]
+        if pods:
+            hints = [("Enter", "logs"), ("h", "herstarten")] + ([("m", "mislukte herstarten (%d)" % bad)] if bad else []) + hints
+        hx = x + w - p
+        for key, label in hints[::-1]:
+            f, kf = self.font("gewoon", 18), self.font("half", 15)
+            hx -= f.getlength(label)
+            self.text(hx, y + s(38), label, 18, self.c.INK2)
+            hx -= kf.getlength(key) + s(24)
+            self.keycap(hx, y + s(38), key)
+            hx -= s(30)
+        self.title(x + p, y + s(38), title, note, width=hx - x - p - s(190))
         inner = w - 2 * p
         cols = [(0, "Naam", .32), (.33, "Namespace", .14), (.48, "Status", .13), (.62, "Klaar", .05),
                 (.68, "Herstarts", .06), (.75, "Leeftijd", .06), (.82, "Processor", .07), (.90, "Geheugen", .10)]
@@ -680,7 +767,9 @@ class Painter:
         for i, q in enumerate(pods[self.top:self.top + fit]):
             cy = y + s(98) + i * rh + rh / 2
             level = 2 if q.bad else 1 if q.shaky or not q.ok else 0
-            if i % 2 == 0:
+            if self.top + i == self.pick:
+                self.rrect(x + s(12), cy - rh / 2, w - s(24), rh, s(8), self.c.LEVEL[0][2])
+            elif i % 2 == 0:
                 self.rrect(x + s(12), cy - rh / 2, w - s(24), rh, s(8), self.c.STRIPE)
             vals = (q.name, q.ns, q.status, "%d/%d" % (q.ready, q.total), q.restarts, q.age,
                     core(q.cpu), q.mem.replace("Mi", " MB") or "-", q.node)
@@ -776,11 +865,15 @@ def on_console():
 
 FLIP = os.path.expanduser("~/.config/waakhond-kleur-omgekeerd")
 LIGHT = os.path.expanduser("~/.config/waakhond-licht")
+ALL = os.path.expanduser("~/.config/waakhond-alles")
 
 # F1 tot F12: de Linux-console stuurt voor F1-F5 iets anders dan een gewone terminal.
 FKEYS = {code: i for codes in (
     ["\x1b[[" + c for c in "ABCDE"],
     ["\x1bOP", "\x1bOQ", "\x1bOR", "\x1bOS"] + ["\x1b[%d~" % n for n in (15, 17, 18, 19, 20, 21, 23, 24)]) for i, code in enumerate(codes)}
+
+
+MOVES = {"\x1b[A": -1, "\x1b[B": 1, "\x1b[5~": -15, "\x1b[6~": 15}
 
 
 def remember(path, on):
@@ -810,6 +903,8 @@ class Screen:
         self.p = Painter(self.fb.w, self.fb.h)
         self.p.access = self.access
         self.p.c = Light if os.path.exists(LIGHT) else Dark
+        self.p.ours = not os.path.exists(ALL)
+        self.busy = None                # de lopende opdracht; Esc laat hem los
         self.flip, self.view, self.sig = os.path.exists(FLIP), 1, None
         self.mine = os.path.basename(os.ttyname(0))
         self.old = termios.tcgetattr(0)
@@ -857,7 +952,8 @@ class Screen:
         with self.st.lock:
             new = (self.st.version, self.st.online(), len(self.st.log), time.strftime("%H:%M"), self.view,
                    self.p.top, self.p.pick, self.flip, self.p.c, self.ask, self.typed, self.access.open(now),
-                   len(self.access.badges))
+                   len(self.access.badges), self.p.ours, self.p.chosen,
+                   self.p.logs and (id(self.p.logs), self.p.logs.at, self.p.logs.old, self.p.logs.only, self.p.logs.back))
             im = None
             if new != self.sig:
                 self.p.popup = self.ask and (self.ask, self.typed)
@@ -951,6 +1047,105 @@ class Screen:
         self.in_text(own_shell if name is None else lambda: node_shell(node))
         self.access.unlock(self.access.who, time.monotonic())
 
+    # --- pods ---
+
+    def work(self, text, job, after):
+        """Doet iets op de achtergrond en toont intussen een venster."""
+        token = self.busy = object()
+        self.ask, self.typed, self.until = ("bericht", text), "", 0
+
+        def go():
+            try:
+                result = job()
+            except Exception as e:
+                result = e
+            if self.busy is token:
+                self.busy = None
+                self.ask = None
+                if isinstance(result, Exception):
+                    self.show("Dat lukte niet: %s" % result, 8)
+                else:
+                    after(result)
+        threading.Thread(target=go, daemon=True).start()
+
+    def open_logs(self, ns, name):
+        logs = Logs(ns, name)
+
+        def done(error):
+            if error:
+                return self.show(error, 8)
+            self.p.logs = logs
+        self.work("Logs ophalen van %s\u2026" % name, logs.load, done)
+
+    def ask_restart(self, pods):
+        if len(pods) == 1:
+            what = "%s herstarten?" % pods[0][1]
+        else:
+            what = "%d mislukte pods herstarten?" % len(pods)
+        self.ask, self.until = ("herstart", what, tuple(pods)), time.monotonic() + 30
+
+    def do_restart(self, pods):
+        who = self.access.who
+
+        def done(result):
+            good, bad = result
+            for name in good:
+                self.note(True, "%s herstart, door %s" % (name, who))
+            for text in bad:
+                self.note(False, "Niet herstart: " + text)
+            self.st.refresh()
+            if bad:
+                self.show(("%d herstart. " % len(good) if good else "") + "Niet gelukt: " + bad[0], 10)
+            else:
+                self.show("%s herstart nu." % good[0] if len(good) == 1 else "%d diensten herstarten nu." % len(good))
+        self.work("Bezig met herstarten\u2026", lambda: restart(list(pods)), done)
+
+    def log_key(self, key):
+        """Toetsen op de logpagina. Geeft True als de toets hier bij hoort."""
+        g, low = self.p.logs, key.lower()
+        if key == "\x1b":
+            self.p.logs = None
+        elif low == "e":
+            g.only, g.back = not g.only, 0
+        elif low == "o":
+            g.old, g.back = not g.old, 0
+        elif low == "r":
+            self.need("de logs van %s" % g.name, lambda: self.open_logs(g.ns, g.name))
+        elif low == "h":
+            self.need("een herstart van %s" % g.name, lambda: self.ask_restart([(g.ns, g.name)]))
+        elif low == "v":
+            self.need("de logs van %s" % g.name, lambda: self.in_text(lambda: self.live(g)))
+        elif key in MOVES:
+            g.back = max(0, g.back - MOVES[key])
+        else:
+            self.p.logs = None if key in FKEYS or key in "12345&\u00e9\"'(" else g
+            return self.p.logs is not None and low not in "dkq"
+        return True
+
+    @staticmethod
+    def live(g):
+        print("\n  Live logs van %s. Druk op Ctrl+C om terug te gaan.\n" % g.name, flush=True)
+        session(follow(g.ns, g.name))
+
+    def pod_key(self, key):
+        """Toetsen in een lijst met pods. Geeft True als de toets hier bij hoort."""
+        p, low = self.p, key.lower()
+        if key in MOVES:
+            p.pick = max(0, min(len(p.shown) - 1, p.pick + MOVES[key]))
+            if p.shown:
+                p.chosen = p.shown[p.pick].ns, p.shown[p.pick].name
+        elif key in "\r\n" and p.chosen:
+            self.need("de logs van %s" % p.chosen[1], lambda c=p.chosen: self.open_logs(*c))
+        elif low == "h" and p.chosen:
+            self.need("een herstart van %s" % p.chosen[1], lambda c=p.chosen: self.ask_restart([c]))
+        elif low == "m":
+            bad = [(q.ns, q.name) for q in p.shown if q.bad]
+            if bad:
+                self.need("een herstart van %d pods" % len(bad), lambda: self.ask_restart(bad))
+        else:
+            return False
+        return True
+
     def new_badge(self):
         self.ask, self.typed, self.until = ("nieuw", ""), "", time.monotonic() + 30
 
@@ -964,7 +1159,9 @@ class Screen:
         """Toetsen terwijl er een venster openstaat. Geeft False als het gewoon verder mag."""
         kind = self.ask[0]
         if kind == "bericht":
-            self.ask = None
+            if self.busy and key != "\x1b":
+                return True
+            self.ask = self.busy = None
             return key in ("\x1b", "\n", "\r")
         if key == "\x1b":
             self.ask = self.then = None
@@ -973,7 +1170,10 @@ class Screen:
         elif kind == "weg" and key in "jJ":
             index, self.ask = self.ask[2], None
             self.drop_badge(index)
-        elif kind == "weg":
+        elif kind == "herstart" and key in "jJ":
+            pods = self.ask[2]
+            self.do_restart(pods)
+        elif kind in ("weg", "herstart"):
             self.ask = None
         elif kind == "naam":
             if key in "\r\n" and self.typed.strip():
@@ -993,20 +1193,26 @@ class Screen:
         p, low = self.p, key.lower()
         if self.ask and self.popup_key(key):
             return
+        if p.logs and self.log_key(key):
+            return
+        if not p.logs and (self.view == 2 or isinstance(self.view, str)) and self.pod_key(key):
+            return
         pages = {"1": 1, "&": 1, "\x1b": 1, "2": 2, "\u00e9": 2, "3": 3, '"': 3, "4": 4, "'": 4, "5": 5, "(": 5}
         if key in pages:                # & \u00e9 " ' ( zijn 1 tot 5 op azerty
-            self.view, p.top, p.pick = pages[key], 0, 0
+            self.view, p.top, p.pick, p.chosen = pages[key], 0, 0, None
         elif key in FKEYS:
             with self.st.lock:
                 names = [n.name for n in self.st.snap.nodes] if self.st.snap else []
             if FKEYS[key] < len(names):
-                self.view, p.top = names[FKEYS[key]], 0
+                self.view, p.top, p.pick, p.chosen = names[FKEYS[key]], 0, 0, None
         elif low == "q":
             self.need("de opdrachtregel van de waakhond", lambda: self.terminal(None))
         elif self.view == 4 and low in "mga":
             self.guard.toggle({"m": "push", "g": "sound", "a": "wake"}[low])
         elif self.view == 4 and low == "t":
             self.guard.jobs.put(self.guard.test)
+        elif self.view == 4 and low == "c":
+            self.guard.jobs.put(lambda: self.guard.test(True))
         elif self.view == 5 and low == "n":
             self.need("een nieuwe badge te registreren", self.new_badge)
         elif self.view == 5 and low == "x" and p.pick < len(self.access.badges):
@@ -1018,6 +1224,10 @@ class Screen:
             self.guard.jobs.put(lambda name=self.view: self.guard.do_wake(name, "met de hand"))
         elif isinstance(self.view, str) and low == "s":
             self.need("een terminal op %s" % self.view, lambda name=self.view: self.terminal(name))
+        elif low == "f":
+            p.ours = not p.ours
+            p.top = 0
+            remember(ALL, not p.ours)
         elif low == "d":
             p.c = Dark if p.c is Light else Light
             remember(LIGHT, p.c is Light)
@@ -1026,8 +1236,8 @@ class Screen:
         elif low == "k":                # kleuren verkeerd? Draai de bytes om
             self.flip = not self.flip
             remember(FLIP, self.flip)
-        elif key in ("\x1b[A", "\x1b[B", "\x1b[5~", "\x1b[6~"):
-            p.top = max(0, p.top + {"A": -1, "B": 1}.get(key[-1], -20 if "5" in key else 20))
+        elif key in MOVES:
+            p.top = max(0, p.top + MOVES[key])
 
     def confirm(self, index):
         self.ask, self.until = ("weg", self.access.badges[index]["name"], index), time.monotonic() + 20

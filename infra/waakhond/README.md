@@ -27,10 +27,12 @@ Weer uitzetten: `su -c "waakhond --uninstall"`.
 |---|---|
 | `1` / `2` / `3` | overzicht / alle pods / alle meldingen van Kubernetes, voluit (bladeren met de pijltjes) |
 | `F1`, `F2`, ... | alles over die pc: onderdelen, verbruik van het laatste uur, wat erop draait (`Esc` = terug) |
-| `4` | bewaking: `m` meldingen, `g` geluid en `a` automatisch wekken aan of uit, `t` testen |
+| `4` | bewaking: `m` meldingen, `g` geluid en `a` automatisch wekken aan of uit, `t` gewone test, `c` kritieke test |
 | `w` | op de pagina van een pc: die pc nu wekken |
 | `5` | badges: `n` registreren, pijltjes en `x` verwijderen |
 | `s` | op de pagina van een pc: terminal op die pc (met badge) |
+| `f` | alleen KampConnect tonen, of alles (pods, diensten en meldingen) |
+| `Enter` / `h` / `m` | in een lijst met pods: logs / herstarten / alle mislukte herstarten (met badge) |
 | `d` | wisselen tussen donker en licht |
 | `r` | nu opnieuw meten |
 | `k` | kleuren omdraaien, als ze verkeerd staan |
@@ -43,6 +45,7 @@ Weer uitzetten: `su -c "waakhond --uninstall"`.
 ## Bewaking
 
 - **Wat telt mee?** Alleen rode problemen die 2 minuten duren (5 minuten als de hele verbinding weg is).
+  Een pc die uitvalt of een verbinding die wegvalt is kritiek en krijgt de hoogste prioriteit van ntfy.
 - **Wekken:** Wake-on-LAN, hoogstens 3 keer met 5 minuten ertussen. Het signaal vertrekt vanaf de server, dus de waakhond
   hoeft niet in hetzelfde netwerk te staan. Valt de server zelf uit, dan lukt het alleen als de waakhond wel in dat netwerk staat.
   In het BIOS van elke pc moet Wake-on-LAN aanstaan.
@@ -51,6 +54,13 @@ Weer uitzetten: `su -c "waakhond --uninstall"`.
   Ze staat op pagina 4 en in `~/.config/waakhond.json`, nooit in Git. Een eigen ntfy-server kan via `server` in dat bestand.
 - **Geluid** zwijgt van 22 tot 8 uur (`quiet` in hetzelfde bestand).
 - Alleen het grafische scherm bewaakt; `--tekst` kijkt enkel.
+
+## Pods beheren
+
+- **Logs:** de laatste 400 regels, met foutregels in het rood. `e` toont alleen fouten, `o` de logs van voor de laatste herstart,
+  `v` volgt live. Bovenaan staat waarom een container het laatst stopte.
+- **Herstarten** doet `kubectl rollout restart` op de dienst achter de pod. Losse pods en jobs herstart hij niet, want die komen niet terug.
+- Het rode vak met problemen toont altijd alles, ook buiten KampConnect. Het filter verbergt dus nooit een storing.
 
 ## Badges en terminals
 
@@ -64,7 +74,7 @@ Weer uitzetten: `su -c "waakhond --uninstall"`.
 
 ## Hoe het werkt
 
-- `kern.py` houdt één SSH-verbinding open en vraagt elke 15 seconden de toestand op. Aan de cluster verandert niets
+- `kern.py` houdt één SSH-verbinding open en vraagt elke 15 seconden de toestand op. Dat deel verandert niets aan de cluster
   (`kubectl get` en `kubectl top`). Temperaturen, schijven en netwerk komen uit Prometheus. Het type processor
   komt om de tien minuten uit `/proc/cpuinfo`, via `kubectl exec` in de node-exporter van elke pc.
 - Diensten en pods tellen pas als probleem na twee slechte metingen na elkaar. Zo geeft een deploy geen vals alarm.

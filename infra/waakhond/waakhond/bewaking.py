@@ -86,10 +86,10 @@ def same_network(ip):
         return False
 
 
-def push(config, title, text, high=False, tag="dog"):
-    """Stuurt een melding via ntfy. Geeft None, of de fout."""
+def push(config, title, text, critical=False, tag="dog"):
+    """Stuurt een melding via ntfy. Geeft None, of de fout. Kritiek is de hoogste prioriteit."""
     body = json.dumps({"topic": config["topic"], "title": title, "message": text,
-                       "priority": 4 if high else 3, "tags": [tag]}).encode()
+                       "priority": 5 if critical else 3, "tags": [tag]}).encode()
     req = urllib.request.Request(config["server"], data=body, headers={"Content-Type": "application/json",
                                                                        "User-Agent": "waakhond/1.0"})
     try:
@@ -206,27 +206,28 @@ class Guard:
                 if n.server and same_network(n.ip):
                     self.do_wake(n.name, "rechtstreeks", True)
         if new:
-            self.tell("%d %s" % (len(new), "probleem" if len(new) == 1 else "problemen"),
-                      [t for _, t in new], any(k == "link" or k.startswith("node ") for k, _ in new), "rotating_light")
+            critical = any(k == "link" or k.startswith("node ") for k, _ in new)
+            self.tell("%s%d %s" % ("Kritiek: " if critical else "", len(new), "probleem" if len(new) == 1 else "problemen"),
+                      [t for _, t in new], critical, "rotating_light" if critical else "warning")
         if fixed:
             self.tell("Opgelost", [t for _, t in fixed], False, "white_check_mark")
         if (new or fixed) and self.config["sound"] and not quiet_now(self.config, time.localtime().tm_hour):
             self.sound_result = self.sound.play("alarm" if new else "goed") or "werkt"
         self.flush()
 
-    def tell(self, title, lines, high, tag):
+    def tell(self, title, lines, critical, tag):
         if self.config["push"]:
             more = ["en nog %d andere" % (len(lines) - 6)] if len(lines) > 6 else []
-            self.outbox = self.outbox[-19:] + [(title, "\n".join(lines[:6] + more), high, tag,
+            self.outbox = self.outbox[-19:] + [(title, "\n".join(lines[:6] + more), critical, tag,
                                                time.strftime("%H:%M"), time.monotonic())]
 
     def flush(self):
         """Verstuurt wat klaarstaat; zonder internet proberen we het elke minuut opnieuw."""
         while self.outbox and time.monotonic() >= self.next_push:
-            title, text, high, tag, when, at = self.outbox[0]
+            title, text, critical, tag, when, at = self.outbox[0]
             if time.monotonic() - at > 90:
                 text += "\n(gebeurde om %s)" % when
-            error = push(self.config, title, text, high, tag)
+            error = push(self.config, title, text, critical, tag)
             self.push_result = "mislukt: " + error if error else "verstuurd om " + time.strftime("%H:%M")
             self.changed()
             if error:
@@ -255,13 +256,16 @@ class Guard:
         self.config.save()
         self.changed()
 
-    def test(self):
+    def test(self, critical=False):
         self.push_result = self.sound_result = "bezig..."
         self.changed()
-        self.sound_result = self.sound.play("goed") or "werkt"
+        self.sound_result = self.sound.play("alarm" if critical else "goed") or "werkt"
         self.changed()
-        error = push(self.config, "Test van de waakhond", "Deze gsm krijgt nu de meldingen van de cluster.")
-        self.push_result = "mislukt: " + error if error else "verstuurd om " + time.strftime("%H:%M")
+        error = push(self.config, "Kritiek: test van de waakhond", "Zo komt een kritieke melding binnen. Er is niets aan de hand.",
+                     True, "rotating_light") if critical else push(
+            self.config, "Test van de waakhond", "Deze gsm krijgt nu de meldingen van de cluster.")
+        self.push_result = "mislukt: " + error if error else "%sverstuurd om %s" % (
+            "kritieke test " if critical else "", time.strftime("%H:%M"))
         self.changed()
 
     def run(self):

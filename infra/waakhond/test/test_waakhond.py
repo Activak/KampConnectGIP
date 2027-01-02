@@ -152,6 +152,32 @@ class Bewaking(unittest.TestCase):
             self.assertEqual((w.getnchannels(), w.getsampwidth(), w.getnframes()), (2, 2, 4410))
 
 
+class Beheer(unittest.TestCase):
+    def setUp(self):
+        import beheer
+        self.b = beheer
+
+    def test_logs_lezen(self):
+        rows = self.b.parse("[pod/camp-1/camp] 2027-01-02T10:00:00.123Z \x1b[32minfo\x1b[0m: Start[0]\n"
+                            "[pod/camp-1/camp] 2027-01-02T10:00:01.1Z fail: Camp.Service[1]\n"
+                            "[pod/camp-1/camp] 2027-01-02T10:00:01.1Z       Geen verbinding met postgres\n"
+                            "[pod/camp-1/camp] 2027-01-02T10:00:02Z warn: Traag\n"
+                            "[pod/camp-1/camp] 2027-01-02T10:00:03Z klaar, 0 errors\n")
+        self.assertEqual([r[2] for r in rows], [0, 2, 2, 1, 0])
+        self.assertEqual((rows[0][1], rows[0][3]), ("camp", "info: Start[0]"))
+
+    def test_reden_van_crash(self):
+        r = self.b.reasons("camp|139|Error|2027-01-02T10:00:00Z|CrashLoopBackOff|back-off\nweb||||ImagePullBackOff|geen image\nok|||||")
+        self.assertEqual(len(r), 2)
+        self.assertIn("code 139", r[0])
+        self.assertIn("ImagePullBackOff", r[1])
+
+    def test_geen_rare_namen(self):
+        for naam in ("-n", "a b", "x;reboot", "$(id)", "../x"):
+            with self.assertRaises(ValueError):
+                self.b.Logs("demo", naam)
+
+
 class Toegang(unittest.TestCase):
     def setUp(self):
         import toegang
