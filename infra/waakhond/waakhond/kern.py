@@ -131,6 +131,12 @@ class Pod:
             and self.last_restart < 1800
 
 
+def search(pods, query):
+    """Zoekt pods op naam, namespace, node of status. Elk woord moet ergens in voorkomen."""
+    words = query.lower().split()
+    return [p for p in pods if all(w in " ".join((p.name, p.ns, p.node, p.status)).lower() for w in words)]
+
+
 class Snapshot:
     def __init__(self, sec):
         self.nodes, self.pods, self.work = [], [], []

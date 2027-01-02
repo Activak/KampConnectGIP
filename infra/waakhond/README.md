@@ -32,6 +32,7 @@ Weer uitzetten: `su -c "waakhond --uninstall"`.
 | `5` | badges: `n` registreren, pijltjes en `x` verwijderen |
 | `s` | op de pagina van een pc: terminal op die pc (met badge) |
 | `f` | alleen KampConnect tonen, of alles (pods, diensten en meldingen) |
+| `z` | zoeken in een lijst met pods, op naam, pc of status. Zoekt in alles, ook buiten KampConnect. `Esc` wist |
 | `Enter` / `h` / `m` | in een lijst met pods: logs / herstarten / alle mislukte herstarten (met badge) |
 | `d` | wisselen tussen donker en licht |
 | `r` | nu opnieuw meten |

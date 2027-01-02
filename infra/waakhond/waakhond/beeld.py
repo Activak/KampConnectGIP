@@ -21,7 +21,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from beheer import Logs, follow, restart
 from bewaking import quiet_now
-from kern import EVERY, own_status, seconds, summary
+from kern import EVERY, own_status, search, seconds, summary
 from toegang import GAP, Access, check_password, node_shell, normalise, own_shell, session
 
 class Light:
@@ -76,6 +76,7 @@ class Painter:
         self.logo = logo.resize((round(logo.width * h / logo.height), h), Image.LANCZOS)
         self.top = self.pick = 0
         self.popup = self.access = self.logs = None
+        self.query, self.typing = "", False
         self.ours, self.chosen, self.shown = True, None, []   # ours: alleen KampConnect tonen
 
     def s(self, v):
@@ -728,7 +729,8 @@ class Painter:
         s, p = self.s, self.s(24)
         self.card(x, y, w, h)
         total = len(pods)
-        pods = sorted(self.only(pods, lambda q: q.ns),
+        # Wie zoekt, wil alles vinden: dan telt het KampConnect-filter niet mee.
+        pods = sorted(search(pods, self.query) if self.query else self.only(pods, lambda q: q.ns),
                       key=lambda q: (not q.bad, not q.ns.startswith("kampconnect"), q.ns, q.name))
         rh = s(34)
         fit = max(1, int((h - s(112)) // rh))
@@ -738,12 +740,16 @@ class Painter:
         self.chosen, self.shown = keys[self.pick] if keys else None, pods
         self.top = max(0, min(max(self.pick - fit + 1, min(self.top, self.pick)), len(pods) - fit))
         note = "%d pods" % len(pods) if len(pods) != 1 else "1 pod"
-        if self.ours:
+        if self.query:
+            note = "%d van %d gevonden" % (len(pods), total)
+        elif self.ours:
             note = "%d van %d, alleen KampConnect" % (len(pods), total)
         if len(pods) > fit:
             note += ", meer met de pijltjes"
         bad = sum(q.bad for q in pods)
-        hints = [("f", "alles tonen" if self.ours else "alleen KampConnect")]
+        hints = [("z", "zoeken"), ("f", "alles tonen" if self.ours else "alleen KampConnect")]
+        if self.query:
+            hints = [("z", "zoeken"), ("Esc", "zoeken wissen")]
         if pods:
             hints = [("Enter", "logs"), ("h", "herstarten")] + ([("m", "mislukte herstarten (%d)" % bad)] if bad else []) + hints
         hx = x + w - p
@@ -754,7 +760,26 @@ class Painter:
             hx -= kf.getlength(key) + s(24)
             self.keycap(hx, y + s(38), key)
             hx -= s(30)
-        self.title(x + p, y + s(38), title, note, width=hx - x - p - s(190))
+        if self.typing or self.query:
+            # Het zoekveld komt op de plaats van de titel, zo blijft de lijst even groot.
+            bx, bw = x + p - s(8), s(380)
+            self.rrect(bx, y + s(16), bw, s(44), s(10), self.c.LEVEL[0][0] if self.typing else self.c.LINE2)
+            self.rrect(bx + s(2), y + s(18), bw - s(4), s(40), s(8), self.c.BG2)
+            # Bij lange tekst blijft het einde zichtbaar.
+            text, f = self.query, self.font("medium", 20)
+            while text and f.getlength(text) > bw - s(36):
+                text = text[1:]
+            tw = self.text(bx + s(14 if text else 22), y + s(38), text or "Zoek op naam, pc of status", 20,
+                           None if self.query else self.c.INK3, "medium" if self.query else "gewoon")
+            if self.typing:
+                self.rrect(bx + s(16) + (tw if text else 0), y + s(26), s(3), s(24), 0, self.c.LEVEL[0][0])
+            self.text(bx + bw + s(16), y + s(38), note, 18, self.c.INK3, width=hx - bx - bw - s(16))
+        else:
+            self.title(x + p, y + s(38), title, note, width=hx - x - p - s(190))
+        if not pods:
+            self.text(x + p, y + s(124), "Geen pod gevonden met \u201c%s\u201d." % self.query if self.query else
+                      "Geen pods van KampConnect hier. Druk op f om alles te tonen." if self.ours else "Hier draait niets.",
+                      19, self.c.INK2)
         inner = w - 2 * p
         cols = [(0, "Naam", .32), (.33, "Namespace", .14), (.48, "Status", .13), (.62, "Klaar", .05),
                 (.68, "Herstarts", .06), (.75, "Leeftijd", .06), (.82, "Processor", .07), (.90, "Geheugen", .10)]
@@ -952,7 +977,7 @@ class Screen:
         with self.st.lock:
             new = (self.st.version, self.st.online(), len(self.st.log), time.strftime("%H:%M"), self.view,
                    self.p.top, self.p.pick, self.flip, self.p.c, self.ask, self.typed, self.access.open(now),
-                   len(self.access.badges), self.p.ours, self.p.chosen,
+                   len(self.access.badges), self.p.ours, self.p.chosen, self.p.query, self.p.typing,
                    self.p.logs and (id(self.p.logs), self.p.logs.at, self.p.logs.old, self.p.logs.only, self.p.logs.back))
             im = None
             if new != self.sig:
@@ -1127,10 +1152,33 @@ class Screen:
         print("\n  Live logs van %s. Druk op Ctrl+C om terug te gaan.\n" % g.name, flush=True)
         session(follow(g.ns, g.name))
 
+    def type_key(self, key):
+        """Toetsen terwijl u zoekt: de lijst past zich meteen aan."""
+        p = self.p
+        if key == "\x1b":
+            p.query, p.typing = "", False
+        elif key in "\r\n":
+            p.typing = False
+        elif key in "\x7f\b":
+            p.query = p.query[:-1]
+        elif len(key) == 1 and key.isprintable() and len(p.query) < 60:
+            p.query += key
+        else:
+            return False
+        if key not in "\r\n":
+            p.pick, p.chosen = 0, None          # de beste kandidaat bovenaan kiezen
+        return True
+
     def pod_key(self, key):
         """Toetsen in een lijst met pods. Geeft True als de toets hier bij hoort."""
         p, low = self.p, key.lower()
-        if key in MOVES:
+        if p.typing and self.type_key(key):
+            return True
+        if low == "z" or key == "/":
+            p.typing = True
+        elif key == "\x1b" and p.query:
+            p.query, p.pick, p.chosen = "", 0, None
+        elif key in MOVES:
             p.pick = max(0, min(len(p.shown) - 1, p.pick + MOVES[key]))
             if p.shown:
                 p.chosen = p.shown[p.pick].ns, p.shown[p.pick].name
@@ -1197,6 +1245,7 @@ class Screen:
             return
         if not p.logs and (self.view == 2 or isinstance(self.view, str)) and self.pod_key(key):
             return
+        p.query, p.typing = ("", False) if key in FKEYS or key in "12345&\u00e9\"'(" else (p.query, p.typing)
         pages = {"1": 1, "&": 1, "\x1b": 1, "2": 2, "\u00e9": 2, "3": 3, '"': 3, "4": 4, "'": 4, "5": 5, "(": 5}
         if key in pages:                # & \u00e9 " ' ( zijn 1 tot 5 op azerty
             self.view, p.top, p.pick, p.chosen = pages[key], 0, 0, None

@@ -55,6 +55,14 @@ class Lezen(unittest.TestCase):
         self.assertTrue(kern.Pod(pod("Running", restarts="3 (5m ago)")).shaky)
         self.assertFalse(kern.Pod(pod("Running", restarts="3 (5d ago)")).shaky)
 
+    def test_zoeken(self):
+        pods = snap(pods=[pod("Running", name="camp-1"), pod("CrashLoopBackOff", "0/1", name="camp-2"), pod("Running", name="web-1")]).pods
+        zoek = lambda q: [p.name for p in kern.search(pods, q)]
+        self.assertEqual(zoek("CAMP"), ["camp-1", "camp-2"])
+        self.assertEqual(zoek("camp crash"), ["camp-2"])
+        self.assertEqual(len(zoek("worker-1")), 3)
+        self.assertEqual(zoek("niets"), [])
+
     def test_wildcards_worden_niet_gecontroleerd(self):
         self.assertEqual(snap(hosts=["app.example.com", "*.example.com", "db.local", ""]).hosts, ["app.example.com"])
 
